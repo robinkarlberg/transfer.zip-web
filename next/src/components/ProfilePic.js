@@ -1,26 +1,34 @@
 "use client"
 
 import { Facehash } from "facehash"
-import { UserIcon } from "lucide-react"
+import Image from "next/image"
+import { useState } from "react"
 
-export default function ProfilePic({ name, size = 40 }) {
-  if (!name) {
+export default function ProfilePic({ name, src, size = 40 }) {
+  const [failedSrc, setFailedSrc] = useState(null)
+
+  if (src && src !== failedSrc) {
     return (
-      <div
-        className="flex items-center justify-center rounded-full bg-gray-100 text-gray-500"
+      <Image
+        key={src}
+        src={src}
+        alt={name || ""}
+        width={size}
+        height={size}
+        unoptimized
+        className="shrink-0 rounded-full object-cover"
         style={{ width: size, height: size }}
-      >
-        <UserIcon />
-      </div>
+        onError={() => setFailedSrc(src)}
+      />
     )
   }
 
   return (
     <div
-      className="overflow-hidden rounded-full"
+      className="shrink-0 overflow-hidden rounded-full"
       style={{ width: size, height: size }}
     >
-      <Facehash name={name} size={size} className="bg-primary text-white" />
+      <Facehash name={name || "anonymous"} size={size} className="bg-primary text-white" />
     </div>
   )
 }

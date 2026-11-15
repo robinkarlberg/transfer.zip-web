@@ -349,6 +349,15 @@
   animation-delay: --value([time]);
 }
 
+/* Logo marquee: the track holds two identical halves, so -50% lands exactly on the start */
+@theme {
+  --animate-marquee: marquee 48s linear infinite;
+
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+}
+
 /* Quick Transfer sky */
 @theme {
   --animate-bob: bob 3s ease-in-out infinite;

@@ -1,10 +1,10 @@
 "use client"
 import { useLanguage } from "@/context/LanguageContext"
+import { DownloadActions } from "@/components/DownloadCard"
 
 import { getDownloadToken, registerTransferDownloaded, registerTransferViewed } from "@/lib/client/Api"
 import { trackError } from "@/lib/client/errorTracking"
 import { sleep } from "@/lib/utils"
-import { ArrowDownIcon, EyeIcon, Loader2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -64,19 +64,7 @@ export default function DownloadArea({ secretCode, recipientToken }) {
       <form method={"POST"} action={formData?.url} ref={formRef} className="hidden">
         <input hidden name="token" value={formData?.token ?? ""} readOnly />
       </form>
-      <div className="mt-4 flex gap-2">
-        <button disabled type="button" className="inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-gray-400 ring-1 ring-gray-200">
-          <EyeIcon size={18} /> {t("Preview")}</button>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleDownloadClicked}
-          className="inline-flex h-12 grow items-center justify-center gap-2 rounded-full bg-primary font-semibold text-white transition hover:bg-primary-light active:scale-[0.99] disabled:bg-primary-light"
-        >
-          {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowDownIcon size={18} />}
-          {loading ? t("Starting download") : t("Download")}
-        </button>
-      </div>
+      <DownloadActions t={t} loading={loading} onDownload={handleDownloadClicked} />
     </>
   )
 }

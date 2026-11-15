@@ -2,6 +2,9 @@ import crypto from "node:crypto"
 import { setTimeout as delay } from "node:timers/promises"
 import EmailJob from "../mongoose/models/EmailJob"
 import Transfer from "../mongoose/models/Transfer"
+import User from "../mongoose/models/User"
+import { notificationPreference, transferEmailAction } from "./transferEmailPolicy"
+import { recipientReminderAt } from "@/lib/transferNotifications"
 import { countRecentEmails } from "./quota"
 import { EMAILS_PER_DAY_LIMIT } from "@/lib/getMaxRecipientsForPlan"
 import { logError } from "../errors"
@@ -52,14 +55,34 @@ export async function processEmailJobs(deliver) {
     }, { new: true, sort: { nextAttemptAt: 1 } }).lean()
     if (!job) break
 
-    if (job.transfer) {
-      const transfer = await Transfer.findById(job.transfer).select("finishedUploading expiresAt").lean()
-      if (!transfer || (transfer.expiresAt && transfer.expiresAt <= now)) {
+    const preference = notificationPreference(job)
+    if (preference) {
+      const user = await User.findById(job.notificationUser).select("notificationSettings")
+      if (!user || user.notificationSettings[preference] === false) {
         await finishJob(job, "cancelled")
         result.cancelled++
         continue
       }
-      if (!transfer.finishedUploading) {
+    }
+
+    let transfer
+    if (job.transfer) {
+      transfer = await Transfer.findById(job.transfer).select({
+        finishedUploading: 1, expiresAt: 1, author: 1, emailsSharedWith: 1, downloads: { $slice: 1 },
+      }).lean()
+      const action = transferEmailAction(job, transfer, now)
+      if (action === "refresh") {
+        await Transfer.updateOne({
+          _id: job.transfer,
+          emailsSharedWith: { $elemMatch: { token: job.recipientToken, lastReminderAt: job.reminderAt, downloadedAt: null } },
+        }, { $set: { "emailsSharedWith.$.reminderPendingAt": now, "emailsSharedWith.$.lastReminderAt": now } })
+      }
+      if (action === "cancel" || action === "refresh") {
+        await finishJob(job, "cancelled")
+        result.cancelled++
+        continue
+      }
+      if (action === "wait") {
         await deferJob(job, new Date(now.getTime() + 60_000), "Waiting for upload completion")
         result.deferred++
         continue
@@ -95,6 +118,24 @@ export async function processEmailJobs(deliver) {
       logError({ message: failure.message, emailJob: job._id })
       result.retried++
     } else {
+      if (job.kind === "transfer-share" && job.recipientToken) {
+        const recipient = transfer.emailsSharedWith.find(entry => entry.token === job.recipientToken)
+        const sentAt = recipient && recipient.emailSentAt ? recipient.emailSentAt : new Date()
+        await Transfer.updateOne({ _id: job.transfer, "emailsSharedWith.token": job.recipientToken }, {
+          $min: { "emailsSharedWith.$.emailSentAt": sentAt },
+        })
+        if (recipient && !recipient.downloadedAt && !recipient.lastReminderAt) {
+          await Transfer.updateOne({
+            _id: job.transfer, expiresAt: transfer.expiresAt || null,
+            emailsSharedWith: { $elemMatch: { token: job.recipientToken, lastReminderAt: null, downloadedAt: null } },
+          }, { $set: { "emailsSharedWith.$.reminderDueAt": recipientReminderAt(sentAt, transfer.expiresAt) } })
+        }
+      }
+      if (job.kind === "transfer-reminder") {
+        await Transfer.updateOne({ _id: job.transfer, "emailsSharedWith.token": job.recipientToken }, {
+          $max: { "emailsSharedWith.$.lastReminderSentAt": now },
+        })
+      }
       await finishJob(job, "sent", { sentAt: new Date(), lastError: "" })
       result.sent++
     }

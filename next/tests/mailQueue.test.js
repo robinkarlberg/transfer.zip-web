@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import EmailJob from "@/lib/server/mongoose/models/EmailJob"
 import Transfer from "@/lib/server/mongoose/models/Transfer"
 import SentEmail from "@/lib/server/mongoose/models/SentEmail"
+import User from "@/lib/server/mongoose/models/User"
 import { enqueueEmail, nextEmailAttempt, processEmailJobs } from "@/lib/server/mail/queue"
 import { countRecentEmails } from "@/lib/server/mail/quota"
 
 vi.mock("@/lib/server/mongoose/models/EmailJob", () => ({ default: {
   updateOne: vi.fn(), findOneAndUpdate: vi.fn(), countDocuments: vi.fn(),
 } }))
-vi.mock("@/lib/server/mongoose/models/Transfer", () => ({ default: { findById: vi.fn() } }))
+vi.mock("@/lib/server/mongoose/models/Transfer", () => ({ default: { findById: vi.fn(), updateOne: vi.fn() } }))
+vi.mock("@/lib/server/mongoose/models/User", () => ({ default: { findById: vi.fn() } }))
 vi.mock("@/lib/server/mongoose/models/SentEmail", () => ({ default: { countDocuments: vi.fn() } }))
 vi.mock("@/lib/server/errors", () => ({ logError: vi.fn() }))
 vi.mock("node:timers/promises", () => ({ setTimeout: vi.fn() }))
@@ -44,6 +46,10 @@ beforeEach(() => {
   EmailJob.countDocuments.mockResolvedValue(0)
   SentEmail.countDocuments.mockResolvedValue(0)
   Transfer.findById.mockReturnValue({ select: () => ({ lean: async () => ({ finishedUploading: true }) }) })
+  Transfer.updateOne.mockResolvedValue({ modifiedCount: 1 })
+  User.findById.mockReturnValue({ select: async () => ({ notificationSettings: {
+    expiryWarnings: true, expiredWithoutDownloads: true, recipientReminders: true,
+  } }) })
 })
 
 afterEach(() => {
@@ -165,5 +171,69 @@ describe("durable email delivery", () => {
 
   it("backs off exponentially and caps the delay at an hour", () => {
     expect([1, 2, 3, 10].map(attempt => nextEmailAttempt(attempt, START) - START)).toEqual([60_000, 120_000, 240_000, 3_600_000])
+  })
+
+  it("waits until the scheduled warning time without consuming attempts", async () => {
+    const due = new Date(START.getTime() + 6 * 60 * 60 * 1000)
+    const row = await queue({ nextAttemptAt: due })
+    const deliver = vi.fn()
+    await processEmailJobs(deliver)
+    expect(deliver).not.toHaveBeenCalled()
+    expect(row.attempts).toBe(0)
+    vi.setSystemTime(due)
+    await processEmailJobs(deliver)
+    expect(deliver).toHaveBeenCalledOnce()
+  })
+
+  it("delivers an expired notice after cleanup deletes the transfer", async () => {
+    await queue({ kind: "expired", transfer: "transfer-id", notificationUser: "owner-id" })
+    Transfer.findById.mockReturnValue({ select: () => ({ lean: async () => null }) })
+    const deliver = vi.fn()
+    expect(await processEmailJobs(deliver)).toMatchObject({ sent: 1 })
+    expect(deliver).toHaveBeenCalledOnce()
+  })
+
+  it("honors an expiry opt-out made after the notice was queued", async () => {
+    await queue({ kind: "expired", transfer: "transfer-id", notificationUser: "owner-id" })
+    User.findById.mockReturnValue({ select: async () => ({ notificationSettings: { expiredWithoutDownloads: false } }) })
+    const deliver = vi.fn()
+    expect(await processEmailJobs(deliver)).toMatchObject({ cancelled: 1 })
+    expect(deliver).not.toHaveBeenCalled()
+  })
+
+  it("starts the two-day reminder timer after successful delivery, not a failed first attempt", async () => {
+    const expiresAt = new Date("2027-10-11T12:00:00Z")
+    await queue({
+      kind: "transfer-share", transfer: "transfer-id", recipientToken: "recipient-token",
+      firstAttemptAt: new Date(START.getTime() - 12 * 60 * 60 * 1000), attempts: 1,
+    })
+    Transfer.findById.mockReturnValue({ select: () => ({ lean: async () => ({
+      finishedUploading: true, expiresAt, emailsSharedWith: [{ token: "recipient-token" }],
+    }) }) })
+    await processEmailJobs(vi.fn())
+    expect(Transfer.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $min: { "emailsSharedWith.$.emailSentAt": START },
+    })
+    expect(Transfer.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { "emailsSharedWith.$.reminderDueAt": new Date("2026-10-13T12:00:00Z") },
+    })
+  })
+
+  it("rebuilds an unsent reminder after expiry changes", async () => {
+    const requestedAt = new Date(START.getTime() - 60 * 60 * 1000)
+    await queue({
+      kind: "transfer-reminder", transfer: "transfer-id", recipientToken: "recipient-token", reminderAt: requestedAt,
+      transferExpiresAt: new Date("2026-10-12T12:00:00Z"),
+    })
+    Transfer.findById.mockReturnValue({ select: () => ({ lean: async () => ({
+      finishedUploading: true, expiresAt: new Date("2026-10-20T12:00:00Z"),
+      emailsSharedWith: [{ token: "recipient-token", lastReminderAt: requestedAt }],
+    }) }) })
+    const deliver = vi.fn()
+    expect(await processEmailJobs(deliver)).toMatchObject({ cancelled: 1 })
+    expect(deliver).not.toHaveBeenCalled()
+    expect(Transfer.updateOne).toHaveBeenCalledWith(expect.anything(), {
+      $set: { "emailsSharedWith.$.reminderPendingAt": START, "emailsSharedWith.$.lastReminderAt": START },
+    })
   })
 })

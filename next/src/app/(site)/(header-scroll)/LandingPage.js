@@ -1,13 +1,13 @@
 import CTA from "@/components/CTA"
 import FAQ from "@/components/FAQ"
-import Features1 from "@/components/Features1"
-import FeaturesBento from "@/components/FeaturesBento"
-import FounderNote from "@/components/FounderNote"
+import RenewableNote from "@/components/RenewableNote"
 import HashInterceptor from "@/components/HashInterceptor"
 import LandingComparison from "@/components/LandingComparison"
+import LandingFeatures from "@/components/LandingFeatures"
 import LandingTeams from "@/components/LandingTeams"
+import LandingVideo from "@/components/LandingVideo"
 import Pricing from "@/components/Pricing"
-import TestimonialCloud from "@/components/TestimonialCloud"
+import TestimonialGrid from "@/components/TestimonialGrid"
 import { englishLandingText } from "@/lib/landing/en"
 import LandingNew from "./LandingNew"
 import { getPublicPricingCurrency } from "@/lib/server/billingCurrency"
@@ -30,12 +30,12 @@ export default async function LandingPage({ mode, text = englishLandingText, hom
         pricingHref={pricingHref}
         showLanguageSwitch
       />
-      <Features1 text={text.features} />
-      <TestimonialCloud text={text.testimonials} />
-      <FeaturesBento text={text.bento} />
+      <TestimonialGrid text={text.testimonials} />
+      <LandingVideo />
+      <LandingFeatures text={text.bento} />
       <LandingTeams text={text.teams} pricingHref={pricingHref} />
       <LandingComparison currency={currency} text={text.comparison} toggleText={text.pricingToggle} pricingHref={pricingHref} />
-      <FounderNote text={text.founder} />
+      <RenewableNote text={text.energy} />
       <Pricing
         currency={currency}
         text={text.pricing}

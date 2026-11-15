@@ -1,133 +1,40 @@
 "use client"
 import { useLanguage } from "@/context/LanguageContext"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowDownIcon, CheckIcon, ChevronDownIcon, EyeIcon, FileIcon, FilmIcon, ImageIcon, LinkIcon, Link2OffIcon, Loader2, MusicIcon, RotateCcwIcon, UserIcon } from "lucide-react"
+import { ChevronDownIcon, ChevronRightIcon, EyeIcon, RotateCcwIcon, UserIcon } from "lucide-react"
 import { toast } from "sonner"
 import GenericPage from "./GenericPage"
+import { BrandPicker, CopyLinkButton, Field, formatDate, Ticket, ValueButton } from "./TicketParts"
 import { Button } from "@/components/ui/button"
-import RequestIdentificationSetting from "@/components/newtransfer/RequestIdentificationSetting"
-import BrandingToggle from "@/components/newtransfer/BrandingToggle"
-import { FlightScene, ShareLink, Status, Tabs } from "@/components/quick/TransferParts"
-import { activateTransferRequest, deactivateTransferRequest, getDownloadToken, getRequestSubmissions, putTransferRequest, registerTransferDownloaded, reviewRequestSubmission } from "@/lib/client/Api"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { FlightScene } from "@/components/quick/TransferParts"
+import { activateTransferRequest, deactivateTransferRequest, getRequestSubmissions, putTransferRequest } from "@/lib/client/Api"
 import { cn, humanTimeUntil, parseTransferExpiryDate } from "@/lib/utils"
 import { formatCount, humanFileSize } from "@/lib/transferUtils"
 
-// Same trick as DialogContent: every Button inside becomes a pill
-const PILLS = "[&_[data-slot=button]]:rounded-full [&_[data-slot=button]]:font-semibold"
-
 const dateTime = (value, locale) => new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
 
-const iconFor = type => {
-  if (!type) return FileIcon
-  if (type.startsWith("image/")) return ImageIcon
-  if (type.startsWith("video/")) return FilmIcon
-  if (type.startsWith("audio/")) return MusicIcon
-  return FileIcon
-}
-
-function Submission({ requestId, transfer, selected, initiallyOpen, onReviewed }) {
+function SubmissionRow({ requestId, transfer }) {
   const { t, language, locale } = useLanguage()
-  const [expanded, setExpanded] = useState(initiallyOpen || selected)
-  const [fileLimit, setFileLimit] = useState(100)
-  const [reviewing, setReviewing] = useState(false)
-  const [downloading, setDownloading] = useState(false)
-  const [download, setDownload] = useState(null)
-  const formRef = useRef(null)
-  const cardRef = useRef(null)
   const expiryDate = parseTransferExpiryDate(transfer.expiresAt)
   const expired = expiryDate && expiryDate <= new Date()
-  const fileListId = `files-${transfer.id}`
-
-  useEffect(() => {
-    if (selected) {
-      setExpanded(true)
-      cardRef.current.scrollIntoView({ block: "center" })
-    }
-  }, [selected])
-
-  useEffect(() => {
-    if (download) formRef.current.submit()
-  }, [download])
-
-  const handleDownload = async () => {
-    setDownloading(true)
-    try {
-      const { nodeUrl, token } = await getDownloadToken(transfer.secretCode)
-      await registerTransferDownloaded(transfer.secretCode)
-      setDownload({ url: `${nodeUrl}/download`, token })
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
-      setDownloading(false)
-    }
-  }
-
-  const handleReview = async () => {
-    setReviewing(true)
-    try {
-      const { submission } = await reviewRequestSubmission(requestId, transfer.id, !transfer.reviewedAt)
-      onReviewed(submission)
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
-      setReviewing(false)
-    }
-  }
 
   return (
-    <article ref={cardRef} id={`submission-${transfer.id}`} className={cn("scroll-mt-6 rounded-2xl p-3 sm:p-4", selected && "bg-primary-50")}>
-      {download && <form ref={formRef} method="POST" action={download.url} hidden>
-        <input type="hidden" name="token" value={download.token} readOnly />
-      </form>}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-semibold text-gray-900">{formatCount(transfer.files.length, t("file"), t("files"), locale)} <span className="font-normal text-gray-500">· {humanFileSize(transfer.size, true)}</span></p>
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", transfer.reviewedAt ? "bg-gray-100 text-gray-600" : "bg-primary-100 text-primary-700")}>
-              {transfer.reviewedAt ? t("Reviewed") : t("New")}
-            </span>
-          </div>
-          <p className="mt-0.5 text-sm text-balance text-gray-500">{t("Uploaded")} {dateTime(transfer.receivedAt, locale)}{expiryDate && (expired ? t(" · Expired") : t(" · Expires in {0}", { "0": humanTimeUntil(expiryDate, language) }))}
-          </p>
+    <Link href={`/app/requests/${requestId}/${transfer.id}`} className="group flex items-center gap-3 rounded-lg border border-gray-200 p-4 hover:bg-gray-50">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold text-gray-900">{formatCount(transfer.files.length, t("file"), t("files"), locale)} <span className="font-normal text-gray-500">· {humanFileSize(transfer.size, true)}</span></p>
+          <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium", transfer.reviewedAt ? "bg-gray-100 text-gray-600" : "bg-primary-100 text-primary-700")}>
+            {transfer.reviewedAt ? t("Reviewed") : t("New")}
+          </span>
         </div>
-        {/* Own row on phones, led by the filled button so the row starts flush with the text above */}
-        <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto sm:flex-row-reverse">
-          <Button onClick={handleDownload} disabled={downloading || !!expired}>
-            {downloading ? <Loader2 className="animate-spin" /> : <ArrowDownIcon />} {t("Download")}</Button>
-          <Button variant="ghost" onClick={handleReview} disabled={reviewing} aria-pressed={!!transfer.reviewedAt}>
-            {transfer.reviewedAt ? <RotateCcwIcon /> : <CheckIcon />}
-            {transfer.reviewedAt ? t("Mark unreviewed") : t("Mark reviewed")}
-          </Button>
-        </div>
-        <Button variant="ghost" size="icon" onClick={() => setExpanded(value => !value)} aria-expanded={expanded} aria-controls={fileListId} aria-label={expanded ? t("Hide files and message") : t("Show files and message")}>
-          <ChevronDownIcon className={cn("transition-transform", expanded && "rotate-180")} />
-        </Button>
+        <p className="mt-0.5 text-sm text-balance text-gray-500">{t("Uploaded")} {dateTime(transfer.receivedAt, locale)}{expiryDate && (expired ? t(" · Expired") : t(" · Expires in {0}", { "0": humanTimeUntil(expiryDate, language) }))}</p>
       </div>
-      {expanded && <div id={fileListId} className="mt-3">
-        {transfer.submission.message && (
-          <p className={cn("mb-2 rounded-2xl px-4 py-3 text-sm whitespace-pre-wrap break-words text-gray-700", selected ? "bg-white" : "bg-gray-100")}>{transfer.submission.message}</p>
-        )}
-        <ul>
-          {transfer.files.slice(0, fileLimit).map(file => {
-            const Icon = iconFor(file.type)
-            return (
-              <li key={file.id} className="flex items-center gap-3 py-2">
-                <div className={cn("grid size-10 shrink-0 place-items-center rounded-lg text-primary-600", selected ? "bg-white" : "bg-primary-50")}>
-                  <Icon size={18} />
-                </div>
-                <div className="min-w-0 grow">
-                  <p className="break-all text-sm font-medium text-gray-900">{file.relativePath || file.name}</p>
-                  <p className="text-xs text-gray-500">{humanFileSize(file.size, true)}</p>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-        {transfer.files.length > fileLimit && <Button variant="ghost" size="sm" onClick={() => setFileLimit(limit => limit + 100)}>{t("Show more files")}</Button>}
-      </div>}
-    </article>
+      <ChevronRightIcon size={18} className="shrink-0 text-gray-400 group-hover:text-gray-600" />
+    </Link>
   )
 }
 
@@ -141,16 +48,14 @@ function Empty({ scene, title, children }) {
   )
 }
 
-export default function TransferRequestPage({ transferRequest, brandProfiles, initialData, selectedId, missingSubmission }) {
-  const { t } = useLanguage()
+export default function TransferRequestPage({ transferRequest, brandProfiles, initialData, missingSubmission }) {
+  const { t, locale } = useLanguage()
   const router = useRouter()
   const [request, setRequest] = useState(transferRequest)
   const [submissions, setSubmissions] = useState(initialData.submissions)
   const [nextCursor, setNextCursor] = useState(initialData.nextCursor)
-  const [unreviewed, setUnreviewed] = useState(initialData.unreviewed)
   const [onlyUnreviewed, setOnlyUnreviewed] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [changingStatus, setChangingStatus] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [refreshing, startRefresh] = useTransition()
 
@@ -158,7 +63,6 @@ export default function TransferRequestPage({ transferRequest, brandProfiles, in
     setRequest(transferRequest)
     setSubmissions(initialData.submissions)
     setNextCursor(initialData.nextCursor)
-    setUnreviewed(initialData.unreviewed)
   }, [transferRequest, initialData])
 
   const groups = useMemo(() => {
@@ -173,12 +77,12 @@ export default function TransferRequestPage({ transferRequest, brandProfiles, in
     return [...people.values()]
   }, [submissions, onlyUnreviewed])
 
-  const handleIdentification = async requireIdentification => {
+  const updateSettings = async (settings, message) => {
     setSaving(true)
     try {
-      const { transferRequest: updated } = await putTransferRequest(request.id, { requireIdentification })
+      const { transferRequest: updated } = await putTransferRequest(request.id, settings)
       setRequest(updated)
-      toast.success(t("Upload requirements updated"))
+      toast.success(message)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -186,38 +90,29 @@ export default function TransferRequestPage({ transferRequest, brandProfiles, in
     }
   }
 
-  const handleStatus = async () => {
-    setChangingStatus(true)
-    try {
-      if (request.active) await deactivateTransferRequest(request.id)
-      else await activateTransferRequest(request.id)
-      setRequest(current => ({ ...current, active: !current.active }))
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
-      setChangingStatus(false)
-    }
+  // Radix radio groups also fire when the checked item is picked again
+  const handleIdentification = value => {
+    const requireIdentification = value === "required"
+    if (requireIdentification !== request.requireIdentification) updateSettings({ requireIdentification }, t("Upload requirements updated"))
   }
 
-  const handleBrandChange = async brandProfileId => {
+  const handleBrandChange = value => {
+    if (value !== (request.brandProfileId || "none")) updateSettings({ brandProfileId: value === "none" ? null : value }, t("Brand profile updated"))
+  }
+
+  const handleStatus = async value => {
+    const active = value === "open"
+    if (active === request.active) return
     setSaving(true)
     try {
-      const { transferRequest: updated } = await putTransferRequest(request.id, { brandProfileId })
-      setRequest(updated)
-      toast.success(t("Brand profile updated"))
+      if (active) await activateTransferRequest(request.id)
+      else await deactivateTransferRequest(request.id)
+      setRequest(current => ({ ...current, active }))
     } catch (err) {
       toast.error(err.message)
     } finally {
       setSaving(false)
     }
-  }
-
-  const handleReviewed = updated => {
-    const previous = submissions.find(submission => submission.id === updated.id)
-    if (Boolean(previous.reviewedAt) !== Boolean(updated.reviewedAt)) {
-      setUnreviewed(count => count + (updated.reviewedAt ? -1 : 1))
-    }
-    setSubmissions(current => current.map(submission => submission.id === updated.id ? updated : submission))
   }
 
   const handleLoadMore = async () => {
@@ -236,80 +131,96 @@ export default function TransferRequestPage({ transferRequest, brandProfiles, in
     }
   }
 
-  const count = value => <span className="font-normal text-gray-500 tabular-nums">{value}</span>
-  const tabs = [
-    { id: "all", label: <>{t("All")} {count(initialData.total)}</> },
-    { id: "unreviewed", label: <>{t("Unreviewed")} {count(unreviewed)}</> },
-  ]
+  const { unreviewed } = initialData
+  const brandProfile = brandProfiles.find(profile => profile.id === request.brandProfileId)
+  const count = value => <span className="text-gray-500 tabular-nums">{value}</span>
 
   return (
-    <GenericPage category="Requests" title={request.hasName ? request.name : t("Untitled Request")}>
-      <div className={cn("space-y-4", PILLS)}>
-        <div className="rounded-3xl bg-white p-6 shadow-2xl sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {request.active ? <Status>{t("Open")}</Status> : (
-              <div className="inline-flex items-center gap-2 rounded-full bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-600">
-                <Link2OffIcon size={14} /> {t("Closed")}</div>
-            )}
-            <div className="flex items-center gap-2 sm:flex-row-reverse">
-              <Button variant="outline" onClick={handleStatus} disabled={changingStatus || saving}>
-                {request.active ? <Link2OffIcon /> : <LinkIcon />}{request.active ? t("Close request") : t("Reopen request")}
-              </Button>
-              <Button asChild variant="ghost"><a href={request.uploadUrl} target="_blank" rel="noreferrer"><EyeIcon /> {t("Preview")}</a></Button>
-            </div>
-          </div>
-          {request.description && <p className="mt-5 whitespace-pre-wrap break-words text-gray-500">{request.description}</p>}
-          <div className="mt-5">
-            <ShareLink link={request.uploadUrl} />
-          </div>
-          <div className="mt-6 space-y-5 border-t border-gray-100 pt-5">
-            <BrandingToggle brandProfiles={brandProfiles} brandProfileId={request.brandProfileId} setBrandProfileId={handleBrandChange} disabled={saving || changingStatus} />
-            <RequestIdentificationSetting checked={request.requireIdentification} onCheckedChange={handleIdentification} disabled={saving || changingStatus} />
-          </div>
-        </div>
+    <GenericPage category="Requests" title={request.hasName ? request.name : t("Untitled Request")} side={<span>{t("Created")} {new Date(request.createdAt).toLocaleDateString(locale)}</span>}>
+      <div className="space-y-4">
+        <Ticket link={request.uploadUrl} actions={<>
+          <CopyLinkButton link={request.uploadUrl} />
+          <Button asChild variant="outline"><a href={request.uploadUrl} target="_blank" rel="noreferrer"><EyeIcon />{t("Preview")}</a></Button>
+        </>}>
+          <BrandPicker brandProfiles={brandProfiles} brandProfile={brandProfile} value={request.brandProfileId} onChange={handleBrandChange} />
 
-        <div className="rounded-3xl bg-white p-2 shadow-2xl sm:p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1 sm:max-w-xs">
-              <Tabs tabs={tabs} value={onlyUnreviewed ? "unreviewed" : "all"} onChange={id => setOnlyUnreviewed(id === "unreviewed")} />
-            </div>
-            <div className="pr-1.5">
+          <div className="mt-8 grid grid-cols-2">
+            <Field label={t("Status")} className="border-r border-b pr-5 pb-6">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild disabled={saving}>
+                  <ValueButton Icon={ChevronDownIcon}>{request.active ? t("Open") : t("Closed")}</ValueButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup value={request.active ? "open" : "closed"} onValueChange={handleStatus}>
+                    <DropdownMenuRadioItem value="open">{t("Open")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="closed">{t("Closed")}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Field>
+            <Field label={t("Submissions")} sub={unreviewed > 0 && t("{0} unreviewed", { "0": unreviewed })} className="border-b pb-6 pl-5">
+              {initialData.total}
+            </Field>
+            <Field label={t("Name and email")} className="border-r pt-6 pr-5">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild disabled={saving}>
+                  <ValueButton Icon={ChevronDownIcon}>{request.requireIdentification ? t("Required") : t("Optional")}</ValueButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuRadioGroup value={request.requireIdentification ? "required" : "optional"} onValueChange={handleIdentification}>
+                    <DropdownMenuRadioItem value="required">{t("Required")}</DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="optional">{t("Optional")}</DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </Field>
+            <Field label={t("Last upload")} className="pt-6 pl-5">
+              {submissions.length > 0 ? formatDate(new Date(submissions[0].receivedAt), locale) : t("None yet")}
+            </Field>
+          </div>
+        </Ticket>
+
+        {request.description && (
+          <div className="rounded-xl bg-white p-5 sm:p-6">
+            <h2 className="text-lg font-semibold text-gray-900">{t("Message")}</h2>
+            <p className="mt-2 text-sm break-words whitespace-pre-line text-gray-700">{request.description}</p>
+          </div>
+        )}
+
+        <div className="rounded-xl bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <h2 className="text-lg font-semibold text-gray-900">{t("Submissions")}</h2>
+            <div className="-mr-2.5 flex items-center gap-1">
+              <Button variant={onlyUnreviewed ? "ghost" : "secondary"} aria-pressed={!onlyUnreviewed} onClick={() => setOnlyUnreviewed(false)}>{t("All")} {count(initialData.total)}</Button>
+              <Button variant={onlyUnreviewed ? "secondary" : "ghost"} aria-pressed={onlyUnreviewed} onClick={() => setOnlyUnreviewed(true)}>{t("Unreviewed")} {count(unreviewed)}</Button>
               <Button variant="ghost" size="icon" onClick={() => startRefresh(() => router.refresh())} disabled={refreshing} aria-label={t("Refresh submissions")}><RotateCcwIcon /></Button>
             </div>
           </div>
-          {missingSubmission && <p role="status" className="mt-2 rounded-2xl bg-gray-100 px-4 py-3 text-sm text-gray-600">{t("That submission is no longer available.")}</p>}
-          <div className="divide-y divide-gray-100">
-            {groups.map(group => (
-              <section key={group.key} className="py-3">
-                <div className="flex items-center gap-3 px-3 pt-2 sm:px-4">
-                  <div className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-50 font-semibold text-primary-600">
-                    {group.name || group.email ? (group.name || group.email)[0].toUpperCase() : <UserIcon size={18} />}
+          {missingSubmission && <p role="status" className="mt-5 rounded-lg bg-gray-100 px-4 py-3 text-sm text-gray-600">{t("That submission is no longer available.")}</p>}
+          {groups.length > 0 ? (
+            <div className="mt-5 space-y-6">
+              {groups.map(group => (
+                <section key={group.key}>
+                  <div className="flex items-center gap-3">
+                    <div className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-sm font-semibold text-primary-600">
+                      {group.name || group.email ? (group.name || group.email)[0].toUpperCase() : <UserIcon size={16} />}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold break-words text-gray-900">{group.name || group.email || t("Anonymous uploader")}</h3>
+                      {group.name && group.email && <p className="text-sm break-all text-gray-500">{group.email}</p>}
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <h2 className="break-words text-lg font-bold tracking-tight text-gray-900">{group.name || group.email || t("Anonymous uploader")}</h2>
-                    {group.name && group.email && <p className="break-all text-sm text-gray-500">{group.email}</p>}
+                  <div className="mt-3 space-y-2">
+                    {group.transfers.map(transfer => <SubmissionRow key={transfer.id} requestId={request.id} transfer={transfer} />)}
                   </div>
-                </div>
-                <div className="mt-1">
-                  {group.transfers.map(transfer => <Submission
-                    key={transfer.id}
-                    requestId={request.id}
-                    transfer={transfer}
-                    selected={transfer.id === selectedId}
-                    initiallyOpen={!selectedId && transfer.id === submissions[0].id}
-                    onReviewed={handleReviewed}
-                  />)}
-                </div>
-              </section>
-            ))}
-          </div>
-          {groups.length === 0 && (
-            initialData.total === 0 ? <Empty scene={<FlightScene progress={0} hovering />} title={t("No submissions yet")}>{t("Share the request link to receive files.")}</Empty>
-              : nextCursor ? <Empty title={t("No unreviewed submissions on this page")}>{t("Load more to continue.")}</Empty>
-                : <Empty scene={<FlightScene progress={1} landed />} title={t("All submissions have been reviewed")} />
-          )}
+                </section>
+              ))}
+            </div>
+          ) : initialData.total === 0 ? <Empty scene={<FlightScene progress={0} hovering />} title={t("No submissions yet")}>{t("Share the request link to receive files.")}</Empty>
+            : nextCursor ? <Empty title={t("No unreviewed submissions on this page")}>{t("Load more to continue.")}</Empty>
+              : <Empty scene={<FlightScene progress={1} landed />} title={t("All submissions have been reviewed")} />}
           {nextCursor && (
-            <div className="flex justify-center p-3">
+            <div className="mt-5 flex justify-center">
               <Button variant="outline" onClick={handleLoadMore} disabled={loadingMore}>{loadingMore ? t("Loading...") : t("Load more submissions")}</Button>
             </div>
           )}

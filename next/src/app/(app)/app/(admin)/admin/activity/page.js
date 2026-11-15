@@ -17,7 +17,7 @@ export default async function TeamActivityPage() {
   const { user, team } = await useServerAuth();
 
   const rows = await TeamEvent.find({ team: team._id })
-    .populate("actor", "email fullName")
+    .populate("actor", "email fullName profilePictureUrl")
     .sort({ createdAt: -1 })
     .limit(ACTIVITY_PAGE_SIZE + 1);
 

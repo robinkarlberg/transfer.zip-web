@@ -23,7 +23,7 @@ const Entry = ({ transfer }) => {
   const receivedAt = transfer.uploadedAt || createdAt ? new Date(transfer.uploadedAt || createdAt) : null
 
   const disabled = !finishedUploading
-  const detailUrl = hasTransferRequest ? `/app/requests/${transfer.transferRequestId}?submission=${id}` : `/app/sent/${id}`
+  const detailUrl = hasTransferRequest ? `/app/requests/${transfer.transferRequestId}/${id}` : `/app/sent/${id}`
 
   const handleCopy = async e => {
     if (await tryCopyToClipboard(transferLink)) {

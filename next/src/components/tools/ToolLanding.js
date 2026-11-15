@@ -1,6 +1,4 @@
 import Link from "next/link"
-import { cn } from "@/lib/utils"
-import { ZapIcon } from "lucide-react"
 import Breadcrumb from "@/components/Breadcrumb"
 import LandingNav from "@/components/LandingNav"
 
@@ -8,18 +6,8 @@ export default function ToolLanding({
   title,
   highlightedWord = "Easily",
   subtitle,
-  features,
   children
 }) {
-  const defaultFeatures = [
-    { icon: <ZapIcon size={16} />, text: "Files never leave your device", mobile: false },
-    { icon: <ZapIcon size={16} />, text: <Link className="hover:underline" href={"https://github.com/robinkarlberg/transfer.zip-web"}>Open source</Link>, mobile: false },
-    { icon: <ZapIcon size={16} />, text: "No size limit, works offline", mobile: false },
-    { icon: <ZapIcon size={16} />, text: "Files never leave your device", mobile: true },
-  ]
-
-  const featureList = features || defaultFeatures
-
   return (
     <div>
       <div className="w-full min-h-screen overflow-hidden absolute grain bg-linear-to-b from-primary-700 to-primary-300" />
@@ -31,7 +19,7 @@ export default function ToolLanding({
             </Link>
           }
         />
-        <div className="grow mx-auto w-full max-w-7xl px-6 flex flex-col items-center justify-center mt-8 sm:mt-0">
+        <div className="grow mx-auto w-full max-w-7xl px-6 flex flex-col items-center justify-center mt-8 sm:mt-0 pb-24">
           <Breadcrumb className="mb-6 fade-in-up" />
           <h1 className="mx-auto text-center max-w-2xl text-4xl font-bold tracking-tight text-white fade-in-up">
             <span className="relative">
@@ -62,16 +50,6 @@ export default function ToolLanding({
           <div className="fade-in-up-slow w-full max-w-md">
             {children}
           </div>
-        </div>
-        <div className="mx-auto px-6 flex flex-col sm:flex-row items-center justify-center gap-8 mt-4 mb-16 fade-in-up-slow">
-          {featureList.map(({ icon, text, mobile }, idx) => (
-            <div key={idx} className={cn(
-              "text-shadow-sm items-center gap-2 rounded-xl font-semibold text-white",
-              mobile ? "flex sm:hidden" : "hidden sm:flex"
-            )}>
-              <span className="ms-0.5">{icon}</span> {text}
-            </div>
-          ))}
         </div>
       </div>
     </div>

@@ -40,7 +40,7 @@ export async function PUT(req, { params }) {
       return NextResponse.json(resp(t("expiresAt cannot be more than {days} days from transfer creation", { days: maxDays })), { status: 400 })
     }
 
-    transfer.expiresAt = expiresAtDate
+    transfer.setExpiry(expiresAtDate)
   }
 
   await transfer.save()

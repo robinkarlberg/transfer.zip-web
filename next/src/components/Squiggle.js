@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-export default function Squiggle({ children, className }) {
+export default function Squiggle({ children, className, strokeWidth = 6 }) {
   return (
     <span className="relative whitespace-nowrap">
       <span className="relative z-10">{children}</span>
@@ -16,7 +16,7 @@ export default function Squiggle({ children, className }) {
           d="M2 15 C 20 22, 40 5, 60 12 S 90 18, 98 10"
           fill="none"
           stroke="currentColor"
-          strokeWidth="6"
+          strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
           style={{ vectorEffect: "non-scaling-stroke" }}

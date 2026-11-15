@@ -6,6 +6,7 @@ import { resp } from "@/lib/server/serverUtils"
 import { useServerAuth } from "@/lib/server/wrappers/auth"
 import { workerTransferDelete } from "@/lib/server/workerApi"
 import { logError } from "@/lib/server/errors"
+import { deleteProfilePicture } from "@/lib/server/profilePictures"
 import { getStripe } from "@/lib/server/stripe"
 
 import User from "@/lib/server/mongoose/models/User"
@@ -70,6 +71,8 @@ export async function DELETE() {
     }
     await stripe.customers.del(user.stripe_customer_id)
   }
+
+  if (user.profilePictureUrl) await deleteProfilePicture(user._id.toString())
 
   // Collect transfer ids to purge from the node-side storage. Two sources:
   //   1) transfers the user authored directly

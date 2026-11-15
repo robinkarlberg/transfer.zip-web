@@ -21,7 +21,7 @@ export async function GET(req) {
 
   // Fetch one extra to detect whether there's another page after this one.
   const rows = await TeamEvent.find(query)
-    .populate("actor", "email fullName")
+    .populate("actor", "email fullName profilePictureUrl")
     .sort({ createdAt: -1 })
     .limit(ACTIVITY_PAGE_SIZE + 1)
 

@@ -5,6 +5,8 @@ import { render } from '@react-email/render';
 import { enqueueEmail } from "./queue";
 import TransferDownloadedEmail from './templates/TransferDownloadedEmail.jsx';
 import TransferViewedEmail from "./templates/TransferViewedEmail";
+import TransferReminderEmail from "./templates/TransferReminderEmail";
+import TransferExpiryEmail from "./templates/TransferExpiryEmail";
 import TransferRequestReceivedEmail from './templates/TransferRequestReceivedEmail.jsx';
 import TransferShareEmail from './templates/TransferShareEmail.jsx';
 import TransferRequestShareEmail from './templates/TransferRequestShareEmail.jsx';
@@ -20,11 +22,11 @@ import CustomDomainConnectedEmail from './templates/CustomDomainConnectedEmail.j
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
-async function sendMail(reactElement, { from, to, subject, queueKey, transferId, quotaEmail }) {
+async function sendMail(reactElement, { from, to, subject, queueKey, transferId, quotaEmail, queueDetails = {} }) {
   const finalSubject = process.env.NODE_ENV !== "production" ? `[RKT-DEV] ${subject}` : subject;
   if (queueKey) {
     return enqueueEmail(queueKey, {
-      transfer: transferId, quotaEmail,
+      transfer: transferId, quotaEmail, ...queueDetails,
       message: { from: from || `noreply@${process.env.RESEND_DOMAIN || "transfer.zip"}`, to, subject: finalSubject, html: await render(reactElement) },
     });
   }
@@ -93,14 +95,36 @@ export async function sendTransferRequestShare(email, { name, description, link,
   });
 }
 
-export async function sendTransferShare(email, { name, description, link, brand, language = "en", queueKey, transferId, quotaEmail }) {
+export async function sendTransferShare(email, { name, description, link, brand, language = "en", queueKey, transferId, quotaEmail, recipientToken }) {
   const t = getTranslator(language)
   link = localizedLink(link, language)
   await sendMail(TransferShareEmail({ language, name, description, link, brand }), {
     to: email,
     queueKey, transferId, quotaEmail,
+    queueDetails: { kind: "transfer-share", recipientToken },
     subject: `${t("Files available")} - ${brand?.name || process.env.NEXT_PUBLIC_SITE_NAME}`,
   });
+}
+
+export async function sendTransferReminder(email, { name, link, expiresAt, brand, language = "en", queueKey, transferId, quotaEmail, recipientToken, reminderAt, automatic, notificationUser }) {
+  const t = getTranslator(language)
+  link = localizedLink(link, language)
+  await sendMail(TransferReminderEmail({ language, name, link, expiresAt, brand }), {
+    to: email, subject: t("Reminder: {name}", { name }), queueKey, transferId, quotaEmail,
+    queueDetails: { kind: "transfer-reminder", recipientToken, reminderAt, automatic, notificationUser, transferExpiresAt: expiresAt },
+  })
+}
+
+export async function sendTransferExpiry(email, { name, link, expiresAt, expired, brand, language = "en", queueKey, transferId, notificationUser, nextAttemptAt }) {
+  const t = getTranslator(language)
+  link = localizedLink(link, language)
+  const settingsLink = localizedLink(`${process.env.SITE_URL}/app/settings`, language)
+  await sendMail(TransferExpiryEmail({ language, name, link, settingsLink, expiresAt, expired, brand }), {
+    to: email,
+    subject: t(expired ? "Expired without downloads: {name}" : "Expiring without downloads: {name}", { name }),
+    queueKey, transferId,
+    queueDetails: { kind: expired ? "expired" : "expiry-warning", transferExpiresAt: expiresAt, notificationUser, nextAttemptAt },
+  })
 }
 
 export async function sendPasswordReset(email, { link, language = "en" }) {

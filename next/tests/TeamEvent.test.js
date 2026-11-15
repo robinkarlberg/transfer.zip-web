@@ -46,6 +46,7 @@ describe("TeamEvent.toJsonAsClient", () => {
       id: "user1",
       email: "actor@a.com",
       fullName: "Acme Actor",
+      profilePictureUrl: null,
     });
   });
 
@@ -58,6 +59,15 @@ describe("TeamEvent.toJsonAsClient", () => {
       createdAt: new Date(),
     });
     expect(json.actor).toBeUndefined();
+  });
+
+  it("includes the actor picture but omits private account fields", () => {
+    const json = toJsonAsClient.call({
+      _id: "ev3",
+      actor: { _id: "user1", fullName: "Alex", email: "alex@example.test", profilePictureUrl: "https://example.test/alex.webp", hash: "secret" },
+    });
+    expect(json.actor.profilePictureUrl).toBe("https://example.test/alex.webp");
+    expect(json.actor).not.toHaveProperty("hash");
   });
 
   it("returns actor: undefined when not set at all (system event)", () => {

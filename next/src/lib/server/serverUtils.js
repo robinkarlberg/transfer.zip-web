@@ -56,7 +56,7 @@ export const listTransfersForUser = async (user) => {
 // requesting member's per-user view via listTransfersForUser).
 export const listTransfersForTeam = async (team) => {
   return Transfer.find({ team: team._id })
-    .populate("author", "email fullName")
+    .populate("author", "email fullName profilePictureUrl")
     .sort({ createdAt: -1 })
 }
 
@@ -67,7 +67,7 @@ export const listTransfersForTeam = async (team) => {
 // the author's team may have changed since).
 export const listTransferRequestsForTeam = async (team) => {
   return TransferRequest.find({ team: team._id })
-    .populate("author", "email fullName")
+    .populate("author", "email fullName profilePictureUrl")
     .sort({ createdAt: -1 })
 }
 

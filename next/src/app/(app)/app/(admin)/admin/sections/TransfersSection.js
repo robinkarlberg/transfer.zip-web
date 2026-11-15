@@ -90,7 +90,7 @@ function Row({ transfer, canManage, onDelete, onExtend, maxExpiryDays }) {
       <div className="col-span-6 sm:col-span-3 flex items-center gap-2 min-w-0">
         {author ? (
           <>
-            <ProfilePic name={author.fullName || author.email} size={20} />
+            <ProfilePic name={author.fullName || author.email} src={author.profilePictureUrl} size={20} />
             <div className="text-sm text-gray-700 truncate">
               {author.fullName || author.email.split("@")[0]}
             </div>

@@ -20,6 +20,7 @@ beforeAll(async () => {
 afterEach(() => {
   send.mockReset()
   vi.mocked(enqueueEmail).mockReset()
+  vi.unstubAllEnvs()
 })
 
 describe("recipient activity emails", () => {
@@ -96,5 +97,36 @@ describe("recipient activity emails", () => {
   it("propagates queued delivery failures to the retry processor", async () => {
     send.mockResolvedValue({ data: null, error: { message: "Rate limited" } })
     await expect(mail.deliverQueuedEmail({ to: "recipient@example.test" }, "key")).rejects.toThrow("Rate limited")
+  })
+
+  it.each(["en", "sv"])("renders a %s reminder with the original recipient link and exact expiry", async language => {
+    await mail.sendTransferReminder("recipient@example.test", {
+      name: "Artwork", language, link: "https://transfer.example/download?recipient=personal-token",
+      expiresAt: new Date("2026-10-16T12:00:00Z"), queueKey: "reminder/id/token", transferId: "transfer-id",
+      recipientToken: "personal-token", quotaEmail: "sender@example.test", reminderAt: new Date(),
+    })
+    expect(send).not.toHaveBeenCalled()
+    const job = enqueueEmail.mock.calls[0][1]
+    expect(job).toMatchObject({ kind: "transfer-reminder", recipientToken: "personal-token", quotaEmail: "sender@example.test" })
+    expect(job.message.html).toContain("recipient=personal-token")
+    expect(job.message.html).toContain(`lang=${language}`)
+    expect(job.message.html).toContain("12:00:00 UTC")
+    expect(job.message.html).toContain(language === "sv" ? "Dina filer är fortfarande tillgängliga" : "Your files are still available")
+  })
+
+  it.each([false, true])("renders the creator notice with expired=%s and notification settings", async expired => {
+    vi.stubEnv("SITE_URL", "https://transfer.example")
+    await mail.sendTransferExpiry("sender@example.test", {
+      name: "Artwork", language: "sv", expired, expiresAt: new Date("2026-10-16T12:00:00Z"),
+      link: `https://transfer.example/app/sent${expired ? "" : "/transfer-id"}`,
+      queueKey: `expiry/${expired}`, transferId: "transfer-id", notificationUser: "owner-id",
+    })
+    const job = enqueueEmail.mock.calls[0][1]
+    expect(job.kind).toBe(expired ? "expired" : "expiry-warning")
+    expect(job.message.to).toBe("sender@example.test")
+    expect(job.message.html).toContain("https://transfer.example/app/settings?lang=sv")
+    expect(job.message.html).toContain("12:00:00 UTC")
+    expect(job.message.html).toContain("Inga nedladdningar")
+    if (expired) expect(job.message.html).not.toContain("/app/sent/transfer-id")
   })
 })

@@ -1,6 +1,7 @@
 import { localizedLink } from "@/lib/i18n/language"
 import mongoose from 'mongoose';
 import crypto from "crypto"
+import { recipientReminderAt } from "@/lib/transferNotifications"
 
 import BrandProfile from './BrandProfile';
 import { getDownloadDomainFor } from '../helpers/customDomains';
@@ -24,6 +25,12 @@ const EmailSharedWith = new mongoose.Schema({
     email: String,
     token: String,
     emailPending: Boolean,
+    emailSentAt: Date,
+    reminderDueAt: Date,
+    reminderPendingAt: Date,
+    reminderAutomatic: Boolean,
+    lastReminderAt: Date,
+    lastReminderSentAt: Date,
     viewedAt: Date,
     downloadedAt: Date,
     lastViewEmailSentAt: Date,
@@ -65,6 +72,9 @@ const TransferSchema = new mongoose.Schema({
     description: String,
     language: { type: String, enum: ["en", "sv"] },
     expiresAt: { type: Date },
+    expiryWarningFor: Date,
+    expiryProcessedFor: Date,
+    autoExtendedAt: Date,
     secretCode: { type: String, default: () => crypto.randomUUID(), required: true, index: true },
 
     files: { type: [File], default: [] },
@@ -89,6 +99,9 @@ const TransferSchema = new mongoose.Schema({
 
 TransferSchema.index({ finishedUploading: 1, "emailsSharedWith.emailPending": 1 })
 TransferSchema.index({ finishedUploading: 1, requestEmailPending: 1 })
+TransferSchema.index({ finishedUploading: 1, expiresAt: 1 })
+TransferSchema.index({ finishedUploading: 1, "emailsSharedWith.reminderDueAt": 1 })
+TransferSchema.index({ finishedUploading: 1, "emailsSharedWith.reminderPendingAt": 1 })
 
 function encPassword(pass) {
     const cipher = crypto.createCipheriv("aes-256-cbc", PASSWORD_ENC_KEY, PASSWORD_ENC_IV)
@@ -163,6 +176,16 @@ TransferSchema.methods.addSharedEmail = function (email) {
     return this.emailsSharedWith[this.emailsSharedWith.length - 1]
 }
 
+/** @param {Date} expiresAt */
+TransferSchema.methods.setExpiry = function (expiresAt) {
+    this.expiresAt = expiresAt
+    for (const recipient of this.emailsSharedWith) {
+        if (recipient.emailSentAt && !recipient.lastReminderAt) {
+            recipient.reminderDueAt = recipientReminderAt(recipient.emailSentAt, expiresAt)
+        }
+    }
+}
+
 TransferSchema.methods.registerFile = function (fileInfo) {
     const { relativePath, name, size, type } = fileInfo
 
@@ -182,6 +205,7 @@ TransferSchema.methods.toJsonAsOwner = async function () {
         name: name || "Untitled Transfer",
         description,
         expiresAt,
+        autoExtendedAt: this.autoExtendedAt || null,
         secretCode,
         downloadUrl: await this.getDownloadLink(),
         hasPassword: this.hasPassword(),
@@ -192,6 +216,8 @@ TransferSchema.methods.toJsonAsOwner = async function () {
             trackingEnabled: !!entry.token,
             viewedAt: entry.viewedAt || null,
             downloadedAt: entry.downloadedAt || null,
+            lastReminderAt: entry.lastReminderAt || null,
+            lastReminderSentAt: entry.lastReminderSentAt || null,
         })),
         statistics: {
             downloads: { length: downloads?.length },
@@ -257,6 +283,7 @@ TransferSchema.methods.toJsonAsTeamAdmin = async function () {
             id: this.author._id.toString(),
             email: this.author.email,
             fullName: this.author.fullName,
+            profilePictureUrl: this.author.profilePictureUrl || null,
         } : undefined,
     }
 }

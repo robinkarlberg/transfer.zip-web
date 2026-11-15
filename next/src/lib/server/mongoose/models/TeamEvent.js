@@ -39,6 +39,7 @@ TeamEventSchema.methods.toJsonAsClient = function () {
             id: this.actor._id.toString(),
             email: this.actor.email,
             fullName: this.actor.fullName,
+            profilePictureUrl: this.actor.profilePictureUrl || null,
         } : undefined,
         createdAt: this.createdAt,
     }

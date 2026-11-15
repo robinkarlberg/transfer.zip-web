@@ -2,8 +2,8 @@ export const swedishLandingText = {
   "features": {
     "brandingTitle": "Egen profil",
     "brandingDescription": "Ge överföringarna din egen stil med logotyp, bakgrund och domän.",
-    "linksTitle": "Länkar som håller",
-    "linksDescription": "Filerna finns kvar i upp till ett år, så att kunderna kan ladda ner dem när de behöver dem.",
+    "recipientsTitle": "Enkelt för dina kunder",
+    "recipientsDescription": "Kunderna kan ladda ner ditt arbete eller skicka sina filer utan att skapa ett konto.",
     "speedTitle": "Byggt för RAW och 8K",
     "speedDescription": "Gigabithastigheter ger mindre väntan och mer tid till arbetet.",
     "securityTitle": "Öppenhet och säkerhet",
@@ -16,39 +16,65 @@ export const swedishLandingText = {
     "description": "Dina kunder får en snabb nedladdningssida med ditt varumärke. Anslut din egen domän, logotyp och företagstema - se professionell ut."
   },
   "bento": {
-    "sampleMessage": "Hej! Här är materialet för Q4. Berätta gärna vad du tycker.",
+    "brandingTitle": "Ditt arbete.",
+    "brandingAccent": "Ditt varumärke.",
+    "brandingDescription": "Sätt ditt namn på leveransen. Använd din egen domän, visa din logotyp och bakgrund på uppladdnings- och nedladdningssidorna och skicka mejl med din profil.",
+    "brandingBrand": "North Studio",
+    "brandingProject": "Material Q4",
+    "brandingPreview": "Exempel på nedladdningssida med exempelfiler",
+    "brandingExpiry": "Går ut om 7 dagar",
+    "downloadFiles": "Ladda ner filer",
+    "noAccountDownload": "Inget konto behövs för att ladda ner.",
+    "followupsQuote": "Fick du filerna?",
+    "followupsTitle": "Kunder som glömmer att ladda ner får en",
+    "followupsAccent": "påminnelse.",
+    "steps": [
+      { "time": "mån 09:12", "title": "Du skickar överföringen.", "body": "Alex och John laddar ner samma dag." },
+      { "time": "ons 09:12", "title": "Emma får en påminnelse.", "body": "Hon har fortfarande inte laddat ner, så vi mejlar länken till henne igen." },
+      { "time": "ons 11:40", "title": "Emma laddar ner.", "body": "Du får ett mejl när hon gör det, och du behövde aldrig fråga." }
+    ],
+    "transferName": "Material Q4",
+    "transferMeta": "12 filer · 4,2 GB",
+    "sentAt": "Skickad mån 09:12",
+    "downloadedSummary": "{downloaded} av {total} har laddat ner",
+    "downloaded": "Nedladdad",
+    "notDownloaded": "Inte nedladdad",
+    "stamp": "Påmind",
+    "stampDate": "ons 09:12",
+    "downloadedNotification": "{email} har laddat ner dina filer",
+    "lifecycle": ["Skickad", "Öppnad", "Påmind", "Nedladdad"],
     "hello": "Hej Johan,",
     "question": "Var ska jag skicka materialet?",
     "reply": "Här är länken:",
     "noAccount": "Du behöver inget konto :)",
-    "trackingSummary": "{viewed} av {total} har öppnat · {downloaded} har laddat ner",
-    "viewed": "Visad",
-    "downloaded": "Nedladdad",
-    "notViewed": "Inte öppnad",
-    "sentNotification": "Skickad till {count} mottagare",
-    "viewedNotification": "{email} har öppnat din överföring",
-    "downloadedNotification": "{email} har laddat ner dina filer",
-    "speedCaption": "Maximal nedladdningshastighet mellan regioner",
-    "requestsLabel": "Filförfrågningar",
-    "requestsTitle": "Ta emot filer med en länk.",
-    "requestsDescription": "Skapa uppladdningslänkar som vem som helst kan använda för att skicka filer till dig, utan konto. Be om namn och mejladress, få ett mejl när filerna kommer in och markera det du har gått igenom som granskat.",
-    "trackingLabel": "Leveranskvitton",
-    "trackingTitle": "Se vem som har öppnat din överföring.",
-    "trackingDescription": "Mejla en överföring till upp till 30 personer samtidigt. Varje mottagare får en egen länk, så du ser vem som har öppnat och vem som har laddat ner, och du får ett mejl när det händer.",
-    "speedLabel": "Hastighet",
-    "speedTitle": "Skicka filer i full fart.",
-    "speedDescription": "Snabba servrar runt om i världen gör att dina filer når fram utan långa väntetider.",
-    "securityLabel": "Integritet och säkerhet",
-    "securityTitle": "Integritet från början.",
-    "securityDescription": "Filerna lagras krypterat på våra servrar. Vi säljer aldrig dina uppgifter.",
-    "eyebrow": "Funktioner",
-    "title": "Funktioner för dina filer och idéer.",
-    "description": "Allt du behöver för att skicka och ta emot filer.",
-    "encryption": "Kryptering"
+    "requestsTitle": "Gör det enkelt för kunder att",
+    "requestsAccent": "skicka filer till dig.",
+    "requestsDescription": "Dela en uppladdningslänk. De öppnar den, lägger till sina filer och klickar på Ladda upp. Inget konto behövs. Du får ett mejl när filerna kommer fram.",
+    "requestsReceived": "Filer mottagna",
+    "requestsReceivedMeta": "Alex skickade 8 filer · 2,3 GB",
+    "deliveryTitle": "Ge alla tid",
+    "deliveryAccent": "att ladda ner.",
+    "deliveryDescription": "Överföringar som skickas via mejl förlängs automatiskt med 30 dagar om någon inte har laddat ner filerna när länken går ut. Filerna finns kvar på samma länk.",
+    "deliveryProject": "Material Q4",
+    "deliveryFiles": [
+      { "name": "Färdiga exporter", "meta": "3 filer · 1,8 GB" },
+      { "name": "Originalbilder", "meta": "8 filer · 2,3 GB" },
+      { "name": "Projektfiler", "meta": "1 fil · 100 MB" }
+    ],
+    "deliveryOriginals": "Originalfiler. Full kvalitet.",
+    "speedTitle": "Mindre väntan på",
+    "speedAccent": "filer.",
+    "speedDescription": "Snabba uppladdningar och nedladdningar ger dig och dina kunder mer tid att arbeta med filerna och mindre tid framför en förloppsindikator.",
+    "securityTitle": "Ditt arbete förblir",
+    "securityAccent": "ditt.",
+    "securityDescription": "Vi tränar aldrig AI på dina filer och säljer inte dina uppgifter. Filerna lagras krypterat, och vi använder inte spårare från tredje part.",
+    "speedLabel": "Nedladdningshastighet",
+    "encryptionLabel": "Kryptering",
+    "sampleMessage": "Hej! Här är materialet för Q4. Berätta gärna vad du tycker."
   },
   "teams": {
-    "eyebrow": "Teams",
-    "title": "Ett konto för hela teamet.",
+    "title": "Ett abonnemang för",
+    "accent": "hela teamet.",
     "description": "Alla får 1 TB var och skickar under samma varumärke. Administratörer ser vem som skickar vad.",
     "membersTitle": "Medlemmar och roller",
     "membersDescription": "Bjud in via mejl som administratör eller medlem. Lägg till eller ta bort platser när teamet förändras.",
@@ -66,7 +92,7 @@ export const swedishLandingText = {
     "invited": { "actor": "Maria Lind", "action": "bjöd in johan@byran.se", "time": "för 2 min sedan" },
     "created": { "actor": "Alex Berg", "action": "skapade överföringen \"Material Q4\"", "time": "för 1 tim sedan" },
     "roleChanged": { "actor": "Du", "action": "ändrade rollen för sam@foretaget.se från medlem till administratör", "time": "för 3 tim sedan" },
-    "joined": { "actor": "Johan Ek", "action": "gick med i teamet", "time": "för 1 d sedan" }
+    "joined": { "actor": "Johan Ek", "action": "gick med i teamet", "time": "Nyss" }
   },
   "founder": {
     "aiPromise": "träna AI på ditt innehåll.",
@@ -85,6 +111,19 @@ export const swedishLandingText = {
     "promiseBefore": "Vi kommer",
     "never": "aldrig att"
   },
+  "energy": {
+    "title": "100 % förnybar energi.",
+    "introBefore": "Servrarna som flyttar dina filer och lagringen som sparar dem drivs med",
+    "introHighlight": "förnybar el",
+    "introAfter": ".",
+    "facts": [
+      "Kyls med uteluft upp till 98 % av året.",
+      "Inget vatten används för kylning.",
+      "Spillvärmen värmer upp kontor."
+    ],
+    "noAi": "Inga onödiga AI-funktioner överallt.",
+    "source": "Källa"
+  },
   "cta": {
     "titleBefore": "Det",
     "titleAfter": "sättet att skicka filer.",
@@ -101,7 +140,8 @@ export const swedishLandingText = {
   },
   "testimonials": {
     "eyebrow": "Omdömen",
-    "users": "Användare"
+    "users": "Användare",
+    "usedBy": "Använts av personer från"
   },
   "faq": {
     "eyebrow": "Frågor och svar",
@@ -254,10 +294,6 @@ export const swedishLandingText = {
   "hero": {
     "myTransfers": "Mina överföringar",
     "github": "Ge en stjärna på GitHub",
-    "encrypted": "Filerna krypteras",
-    "openSource": "Öppen källkod",
-    "largeFiles": "Skicka 100 GB+ gratis",
-    "mobileNote": "Ingen storleksgräns, filerna krypteras",
     "titleBefore": "Det",
     "sendAfter": "sättet att skicka filer.",
     "receiveAfter": "sättet att ta emot filer.",
@@ -343,7 +379,7 @@ export const swedishLandingText = {
     },
     {
       "question": "Vad händer när filerna upphör att vara tillgängliga?",
-      "answer": "Utgångna överföringar raderas permanent av en automatisk rensning. Vi behåller inga säkerhetskopior eller dolda kopior. Snabböverföringar lagras aldrig på våra servrar."
+      "answer": "Utgångna överföringar raderas permanent av en automatisk rensning. Vi behåller inga säkerhetskopior eller dolda kopior. En överföring som skickats via mejl förlängs en gång med 30 dagar om någon inte har laddat ner den i tid, vilket du kan stänga av i inställningarna. Snabböverföringar lagras aldrig på våra servrar."
     },
     {
       "question": "Behöver mottagaren ett konto?",

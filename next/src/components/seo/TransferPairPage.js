@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRightIcon, GithubIcon, LockIcon, Monitor, PlusIcon, Smartphone, ZapIcon } from "lucide-react"
+import { ArrowRightIcon, Monitor, PlusIcon, Smartphone } from "lucide-react"
 import HowItWorks from "@/components/quick/HowItWorks"
 import TransferPairLanding from "@/components/seo/TransferPairLanding"
 import TransferPairWidget from "@/components/seo/TransferPairWidget"
@@ -62,7 +62,7 @@ export default function TransferPairPage({ slug }) {
           <div className="grow bg-primary-300" />
         </div>
         <div className="relative flex min-h-svh flex-col">
-          <section aria-labelledby="transfer-heading" className="mx-auto flex w-full max-w-7xl grow flex-col items-center justify-center px-5 pt-28 pb-10 sm:px-6 sm:pt-32 sm:pb-14">
+          <section aria-labelledby="transfer-heading" className="mx-auto flex w-full max-w-7xl grow flex-col items-center justify-center px-5 pt-28 pb-24 sm:px-6 sm:pt-32 sm:pb-28">
             <h1 id="transfer-heading" className="max-w-2xl text-center text-3xl font-bold tracking-tight text-white sm:text-4xl">
               Send files from <span className="underline decoration-primary-200 decoration-4 underline-offset-4">{fromLabel} to {toLabel}</span>.
             </h1>
@@ -71,11 +71,6 @@ export default function TransferPairPage({ slug }) {
               <TransferPairWidget slug={pair.slug} fromKey={from.key} fromName={from.name} toKey={to.key} toName={to.name} />
             </div>
           </section>
-          <div className="mx-auto flex flex-wrap items-center justify-center gap-x-8 gap-y-3 px-5 pb-8 text-sm font-medium text-white sm:pb-10 sm:text-base">
-            <span className="flex items-center gap-2"><LockIcon aria-hidden="true" size={16} />Data is encrypted</span>
-            <Link href="https://github.com/robinkarlberg/transfer.zip-web" className="hidden items-center gap-2 hover:underline sm:flex"><GithubIcon aria-hidden="true" size={16} />Open source</Link>
-            <span className="flex items-center gap-2"><ZapIcon aria-hidden="true" size={16} />No file size limit</span>
-          </div>
         </div>
         <HowItWorks
           steps={pair.steps.map((step, i) => ({ title: stepTitles[i], text: step.text }))}

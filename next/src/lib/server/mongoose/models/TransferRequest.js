@@ -72,6 +72,7 @@ TransferRequestSchema.methods.toJsonAsTeamAdmin = async function () {
             id: this.author._id.toString(),
             email: this.author.email,
             fullName: this.author.fullName,
+            profilePictureUrl: this.author.profilePictureUrl || null,
         } : undefined,
     }
 }

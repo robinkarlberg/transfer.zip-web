@@ -1,5 +1,17 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import Transfer from "@/lib/server/mongoose/models/Transfer";
+import User from "@/lib/server/mongoose/models/User";
+
+describe("team transfer author profile picture", () => {
+  it.each([undefined, "https://example.test/alex.webp"])("serializes the author's picture: %s", async profilePictureUrl => {
+    const transfer = new Transfer({});
+    transfer.author = new User({ email: "alex@example.test", profilePictureUrl });
+    vi.spyOn(transfer, "getDownloadLink").mockResolvedValue("https://example.test/transfer");
+    const json = await transfer.toJsonAsTeamAdmin();
+    expect(json.author.profilePictureUrl).toBe(profilePictureUrl || null);
+    expect(json.author).not.toHaveProperty("notificationSettings");
+  });
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -143,11 +155,49 @@ describe("email recipient tracking", () => {
     expect(owner.emailsSharedWith[0]).toEqual({
       email: alice.email, time: alice.time, trackingEnabled: true,
       viewedAt: alice.viewedAt, downloadedAt: alice.downloadedAt,
+      lastReminderAt: null, lastReminderSentAt: null,
     });
     expect(owner.emailsSharedWith[1]).toMatchObject({ trackingEnabled: true, viewedAt: null, downloadedAt: null });
     expect(owner.downloadUrl).not.toContain(alice.token);
     expect(transfer.toJsonAsRequestOwner()).not.toHaveProperty("emailsSharedWith");
     expect(await transfer.toJsonAsTeamAdmin()).not.toHaveProperty("emailsSharedWith");
+  });
+});
+
+describe("Transfer.setExpiry", () => {
+  it("reschedules an unsent automatic reminder when the expiry is shortened", () => {
+    const transfer = new Transfer({});
+    const recipient = transfer.addSharedEmail("alice@example.test");
+    recipient.emailSentAt = new Date("2026-10-14T10:00:00Z");
+    transfer.setExpiry(new Date("2026-10-15T10:00:00Z"));
+    expect(recipient.reminderDueAt).toEqual(new Date("2026-10-14T22:00:00Z"));
+    transfer.setExpiry(new Date("2027-10-14T10:00:00Z"));
+    expect(recipient.reminderDueAt).toEqual(new Date("2026-10-16T10:00:00Z"));
+  });
+
+  it("does not schedule another automatic reminder after a manual reminder", () => {
+    const transfer = new Transfer({});
+    const recipient = transfer.addSharedEmail("alice@example.test");
+    recipient.emailSentAt = new Date("2026-10-14T10:00:00Z");
+    recipient.lastReminderAt = new Date("2026-10-15T10:00:00Z");
+    transfer.setExpiry(new Date("2027-10-14T10:00:00Z"));
+    expect(recipient.reminderDueAt).toBeUndefined();
+  });
+
+  it("does not start automatic reminders for legacy recipients without delivery timestamps", () => {
+    const transfer = new Transfer({ emailsSharedWith: [{ email: "legacy@example.test" }] });
+    transfer.setExpiry(new Date("2027-10-14T10:00:00Z"));
+    expect(transfer.emailsSharedWith[0].reminderDueAt).toBeUndefined();
+  });
+});
+
+describe("automatic extension state", () => {
+  it("tells the owner when the expiry was extended automatically", async () => {
+    const transfer = new Transfer({});
+    expect((await transfer.toJsonAsOwner()).autoExtendedAt).toBeNull();
+    transfer.autoExtendedAt = new Date("2026-10-11T10:00:00Z");
+    expect((await transfer.toJsonAsOwner()).autoExtendedAt).toEqual(transfer.autoExtendedAt);
+    expect(await transfer.toJsonAsTeamAdmin()).not.toHaveProperty("autoExtendedAt");
   });
 });
 

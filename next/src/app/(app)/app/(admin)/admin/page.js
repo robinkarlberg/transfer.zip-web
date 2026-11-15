@@ -21,7 +21,7 @@ export default async function TeamOverviewPage() {
   const [transfers, recentEvents] = await Promise.all([
     listTransfersForTeam(team),
     TeamEvent.find({ team: team._id })
-      .populate("actor", "email fullName")
+      .populate("actor", "email fullName profilePictureUrl")
       .sort({ createdAt: -1 })
       .limit(6),
   ]);

@@ -5,12 +5,10 @@ import { toast } from "sonner"
 import { deleteTransfer, putTransfer, sendTransferByEmail } from "@/lib/client/Api"
 import { getLimit, LIMIT } from "@/lib/pricing"
 import { humanFileSize } from "@/lib/transferUtils"
-import { cn, humanTimeUntil, parseTransferExpiryDate, tryCopyToClipboard } from "@/lib/utils"
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, CopyIcon, DotIcon, FileIcon, FilmIcon, HexagonIcon, ImageIcon, MailIcon, MusicIcon, PencilIcon, Trash2Icon } from "lucide-react"
-import Image from "next/image"
+import { humanTimeUntil, parseTransferExpiryDate } from "@/lib/utils"
+import { ChevronRightIcon, DotIcon, FileIcon, FilmIcon, ImageIcon, MailIcon, MusicIcon, PencilIcon, Trash2Icon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
-import QRCode from "react-qr-code"
 import { Button } from "../ui/button"
 import {
   Dialog,
@@ -20,14 +18,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "../ui/dropdown-menu"
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -36,11 +26,9 @@ import DashH2 from "./DashH2"
 import GenericPage from "./GenericPage"
 import { YesNo } from "./YesNo"
 import TransferRecipientsDialog from "./TransferRecipientsDialog"
-
-import logo from "@/img/icon.png"
+import { BrandPicker, CopyLinkButton, Field, formatDate, Ticket, ValueButton } from "./TicketParts"
 
 const FILES_SHOWN = 4
-const LABEL = "text-xs font-medium tracking-wide text-gray-500 uppercase"
 
 const iconFor = type => {
   if (!type) return FileIcon
@@ -50,37 +38,7 @@ const iconFor = type => {
   return FileIcon
 }
 
-const formatDate = (date, locale) => date.toLocaleDateString(locale, {
-  month: "short",
-  day: "numeric",
-  year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-})
-
 const toDateInputValue = date => date.toISOString().split("T")[0]
-
-function Field({ label, sub, className, children }) {
-  return (
-    <div className={cn("min-w-0 border-dashed border-gray-200", className)}>
-      <p className={LABEL}>{label}</p>
-      <div className="mt-1 truncate font-heading text-2xl font-bold text-gray-900 md:text-3xl">{children}</div>
-      {sub && <p className="mt-0.5 text-sm text-gray-500">{sub}</p>}
-    </div>
-  )
-}
-
-function BrandMark({ profile, size }) {
-  if (profile && !profile.iconUrl) return <HexagonIcon size={size} className="shrink-0 text-gray-400" />
-  return <Image alt="" className="shrink-0 rounded-full" width={size} height={size} src={profile ? profile.iconUrl : logo} />
-}
-
-function ValueButton({ Icon, children, ...props }) {
-  return (
-    <button type="button" className="group inline-flex max-w-full items-center gap-2 hover:text-primary" {...props}>
-      <span className="truncate">{children}</span>
-      <Icon size={18} className="shrink-0 text-gray-400 group-hover:text-primary" />
-    </button>
-  )
-}
 
 export default function ({ user, transfer, brandProfiles }) {
   const { t, language, locale } = useLanguage()
@@ -88,16 +46,6 @@ export default function ({ user, transfer, brandProfiles }) {
 
   const transferLink = transfer.downloadUrl
   const shared = transfer.emailsSharedWith
-  const { brandProfile } = transfer
-
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = async () => {
-    if (await tryCopyToClipboard(transferLink)) {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    }
-  }
 
   const expiryDate = parseTransferExpiryDate(transfer.expiresAt)
 
@@ -227,103 +175,59 @@ export default function ({ user, transfer, brandProfiles }) {
   const views = transfer.statistics.views.length
   const visibleFiles = showAllFiles ? transfer.files : transfer.files.slice(0, FILES_SHOWN)
 
-  const brandRow = (
-    <span className="flex min-w-0 items-center gap-3">
-      <BrandMark profile={brandProfile} size={32} />
-      <span className="truncate text-lg font-bold text-gray-900">{brandProfile ? brandProfile.name : "Transfer.zip"}</span>
-    </span>
-  )
-
   return (
     <>
       <GenericPage category={"Sent"} title={transfer.hasName ? transfer.name : t("Untitled Transfer")} titleComponent={title} side={metadata}>
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row">
-            <div className="ticket-cut-b sm:ticket-cut-r flex min-w-0 flex-1 flex-col rounded-t-xl bg-white p-5 sm:rounded-tr-none sm:rounded-bl-xl sm:p-6">
-              {brandProfiles.length > 0 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button type="button" className="group -m-1.5 flex max-w-full items-center gap-2 self-start rounded-lg p-1.5 hover:bg-gray-50">
-                      {brandRow}
-                      <ChevronDownIcon size={16} className="shrink-0 text-gray-400 group-hover:text-gray-600" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuRadioGroup value={transfer.brandProfileId || "none"} onValueChange={handleBrandChange}>
-                      {brandProfiles.map(profile => (
-                        <DropdownMenuRadioItem key={profile.id} value={profile.id}>
-                          <BrandMark profile={profile} size={20} />
-                          {profile.name}
-                        </DropdownMenuRadioItem>
-                      ))}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuRadioItem value="none">{t("No brand profile")}</DropdownMenuRadioItem>
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : brandRow}
+          <Ticket link={transferLink} actions={<>
+            <CopyLinkButton link={transferLink} />
+            <Button variant="outline" onClick={handleForwardTransfer}>
+              <MailIcon />{t("Send by email")}</Button>
+          </>}>
+            <BrandPicker brandProfiles={brandProfiles} brandProfile={transfer.brandProfile} value={transfer.brandProfileId} onChange={handleBrandChange} />
 
-              <div className="mt-8 grid grid-cols-2">
-                <Field
-                  label={t("Expires")}
-                  sub={expiryDate && (expiryDate > new Date() ? t("in {0}", { "0": humanTimeUntil(expiryDate, language) }) : t("Expired"))}
-                  className="border-r border-b pr-5 pb-6"
-                >
-                  <Popover open={editingExpiry} onOpenChange={setEditingExpiry}>
-                    <PopoverTrigger asChild>
-                      <ValueButton Icon={PencilIcon}>{expiryDate ? formatDate(expiryDate, locale) : t("Never")}</ValueButton>
-                    </PopoverTrigger>
-                    <PopoverContent align="start">
-                      <form onSubmit={handleExpirySubmit}>
-                        <Label htmlFor="expiresAt">{t("Expiry date")}</Label>
-                        <div className="mt-2 flex gap-2">
-                          <Input
-                            id="expiresAt"
-                            name="expiresAt"
-                            type="date"
-                            required
-                            defaultValue={expiryDate ? toDateInputValue(expiryDate) : ""}
-                            min={toDateInputValue(minExpiryDate)}
-                            max={toDateInputValue(maxExpiryDate)}
-                          />
-                          <Button type="submit">{t("Save")}</Button>
-                        </div>
-                      </form>
-                    </PopoverContent>
-                  </Popover>
-                </Field>
-                <Field label={t("Downloads")} className="border-b pb-6 pl-5">
-                  {downloads}
-                </Field>
-                <Field label={shared.length > 0 ? t("Sent to") : t("Shared via")} className="border-r pt-6 pr-5">
-                  {shared.length > 0
-                    ? <ValueButton Icon={ChevronRightIcon} onClick={() => setShowEmailList(true)}>{shared.length == 1 ? shared[0].email : t("{count} people", { count: shared.length })}</ValueButton>
-                    : t("Link")}
-                </Field>
-                <Field label={t("Views")} className="pt-6 pl-5">
-                  {views}
-                </Field>
-              </div>
+            <div className="mt-8 grid grid-cols-2">
+              <Field
+                label={t("Expires")}
+                sub={expiryDate && (expiryDate > new Date() ? t(transfer.autoExtendedAt ? "in {0}, extended automatically" : "in {0}", { "0": humanTimeUntil(expiryDate, language) }) : t("Expired"))}
+                className="border-r border-b pr-5 pb-6"
+              >
+                <Popover open={editingExpiry} onOpenChange={setEditingExpiry}>
+                  <PopoverTrigger asChild>
+                    <ValueButton Icon={PencilIcon}>{expiryDate ? formatDate(expiryDate, locale) : t("Never")}</ValueButton>
+                  </PopoverTrigger>
+                  <PopoverContent align="start">
+                    <form onSubmit={handleExpirySubmit}>
+                      <Label htmlFor="expiresAt">{t("Expiry date")}</Label>
+                      <div className="mt-2 flex gap-2">
+                        <Input
+                          id="expiresAt"
+                          name="expiresAt"
+                          type="date"
+                          required
+                          defaultValue={expiryDate ? toDateInputValue(expiryDate) : ""}
+                          min={toDateInputValue(minExpiryDate)}
+                          max={toDateInputValue(maxExpiryDate)}
+                        />
+                        <Button type="submit">{t("Save")}</Button>
+                      </div>
+                    </form>
+                  </PopoverContent>
+                </Popover>
+              </Field>
+              <Field label={t("Downloads")} className="border-b pb-6 pl-5">
+                {downloads}
+              </Field>
+              <Field label={shared.length > 0 ? t("Sent to") : t("Shared via")} className="border-r pt-6 pr-5">
+                {shared.length > 0
+                  ? <ValueButton Icon={ChevronRightIcon} onClick={() => setShowEmailList(true)}>{shared.length == 1 ? shared[0].email : t("{count} people", { count: shared.length })}</ValueButton>
+                  : t("Link")}
+              </Field>
+              <Field label={t("Views")} className="pt-6 pl-5">
+                {views}
+              </Field>
             </div>
-
-            <div className="ticket-cut-t sm:ticket-cut-l relative rounded-b-xl bg-white sm:w-52 sm:shrink-0 sm:rounded-tr-xl sm:rounded-bl-none">
-              <div aria-hidden="true" className="absolute inset-x-4 top-0 border-t-2 border-dashed border-gray-300 sm:inset-x-auto sm:inset-y-4 sm:left-0 sm:border-t-0 sm:border-l-2" />
-              {/* Out of flow on desktop so the ticket's height comes from the details, and the QR fills what's left */}
-              <div className="flex flex-col gap-4 p-5 sm:absolute sm:inset-0 sm:p-6">
-                <div className="hidden min-h-0 flex-1 sm:block">
-                  <QRCode value={transferLink} size={256} fgColor="#111827" style={{ width: "100%", height: "100%" }} />
-                </div>
-                <div className="grid gap-2">
-                  <Button onClick={handleCopy}>
-                    {copied ? <CheckIcon /> : <CopyIcon />}
-                    {copied ? t("Copied") : t("Copy link")}
-                  </Button>
-                  <Button variant="outline" onClick={handleForwardTransfer}>
-                    <MailIcon />{t("Send by email")}</Button>
-                </div>
-              </div>
-            </div>
-          </div>
+          </Ticket>
 
           <div className="rounded-xl bg-white p-5 sm:p-6">
             <div className="flex items-center justify-between gap-4">
@@ -379,7 +283,8 @@ export default function ({ user, transfer, brandProfiles }) {
         </div>
       </GenericPage>
 
-      <TransferRecipientsDialog open={showEmailList} onOpenChange={setShowEmailList} onForward={handleForwardTransfer} recipients={shared} />
+      <TransferRecipientsDialog open={showEmailList} onOpenChange={setShowEmailList} onForward={handleForwardTransfer} recipients={shared}
+        transferId={transfer.id} expiresAt={transfer.expiresAt} finishedUploading={transfer.finishedUploading} />
 
       <Dialog open={showForwardTransfer} onOpenChange={setShowForwardTransfer}>
         <DialogContent>

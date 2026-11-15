@@ -3,6 +3,37 @@ import User from "@/lib/server/mongoose/models/User";
 import Team from "@/lib/server/mongoose/models/Team";
 import { FEATURE, LIMIT } from "@/lib/pricing";
 
+describe("profile picture serialization", () => {
+  it("keeps existing accounts on the generated avatar", () => {
+    const user = User.hydrate({ _id: "000000000000000000000001", email: "a@b.c" });
+    expect(user.toJsonAsClient().profilePictureUrl).toBeNull();
+    expect(user.toJsonAsPublic().profilePictureUrl).toBeNull();
+  });
+
+  it("shares the picture without leaking private account fields publicly", () => {
+    const user = new User({
+      email: "private@example.test",
+      fullName: "Alex Berg",
+      profilePictureUrl: "https://assets.example.test/alex.webp?v=1",
+      stripe_customer_id: "private-customer",
+      googleId: "private-google-id",
+    });
+    user.setPassword("private-password");
+    expect(user.toJsonAsClient().profilePictureUrl).toBe(user.profilePictureUrl);
+    expect(user.toJsonAsPublic()).toEqual({
+      fullName: "Alex Berg",
+      profilePictureUrl: user.profilePictureUrl,
+    });
+    expect(user.toJsonAsClient()).not.toHaveProperty("hash");
+    expect(user.toJsonAsClient()).not.toHaveProperty("salt");
+  });
+
+  it("does not substitute the email when a public name is missing", () => {
+    const user = new User({ email: "private@example.test" });
+    expect(user.toJsonAsPublic()).toEqual({ fullName: undefined, profilePictureUrl: null });
+  });
+});
+
 describe("recipient notification settings", () => {
   it("includes the view preference for existing accounts", () => {
     const user = User.hydrate({
@@ -12,6 +43,22 @@ describe("recipient notification settings", () => {
     });
     expect(user.toJsonAsClient().notificationSettings).toMatchObject({
       transferViewed: true, transferDownloaded: false,
+      recipientReminders: true, expiryWarnings: true, expiredWithoutDownloads: true, autoExtend: true,
+    });
+  });
+
+  it("lets a sender opt out of automatic extensions", () => {
+    const user = new User({ email: "sender@example.test", notificationSettings: { autoExtend: false } });
+    expect(user.toJsonAsClient().notificationSettings).toMatchObject({ autoExtend: false, recipientReminders: true });
+  });
+
+  it("preserves independent reminder and expiry opt-outs", () => {
+    const user = new User({
+      email: "sender@example.test",
+      notificationSettings: { recipientReminders: false, expiryWarnings: false, expiredWithoutDownloads: true },
+    });
+    expect(user.toJsonAsClient().notificationSettings).toMatchObject({
+      recipientReminders: false, expiryWarnings: false, expiredWithoutDownloads: true,
     });
   });
 

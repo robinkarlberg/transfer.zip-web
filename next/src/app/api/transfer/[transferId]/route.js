@@ -33,7 +33,7 @@ export async function PUT(req, { params }) {
     maxExpiryDate.setDate(maxExpiryDate.getDate() + maxPlanExpirationDays);
 
     if (expiresAtDate > new Date() && expiresAtDate < maxExpiryDate) {
-      transfer.expiresAt = expiresAtDate
+      transfer.setExpiry(expiresAtDate)
     }
   }
 

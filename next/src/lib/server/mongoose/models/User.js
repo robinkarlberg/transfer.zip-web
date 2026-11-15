@@ -18,6 +18,9 @@ const NotificationSettingsSchema = new mongoose.Schema({
     transferDownloaded: { type: Boolean, default: true },
     transferReceived: { type: Boolean, default: true },
     expiryWarnings: { type: Boolean, default: true },
+    expiredWithoutDownloads: { type: Boolean, default: true },
+    recipientReminders: { type: Boolean, default: true },
+    autoExtend: { type: Boolean, default: true },
 }, { _id: false })
 
 NotificationSettingsSchema.methods.toJsonAsClient = function () {
@@ -25,12 +28,16 @@ NotificationSettingsSchema.methods.toJsonAsClient = function () {
         transferViewed: this.transferViewed,
         transferDownloaded: this.transferDownloaded,
         transferReceived: this.transferReceived,
-        // expiryWarnings: this.expiryWarnings
+        expiryWarnings: this.expiryWarnings,
+        expiredWithoutDownloads: this.expiredWithoutDownloads,
+        recipientReminders: this.recipientReminders,
+        autoExtend: this.autoExtend,
     }
 }
 
 const UserSchema = new mongoose.Schema({
     fullName: { type: String },
+    profilePictureUrl: { type: String },
     language: { type: String, enum: ["en", "sv"] },
     username: {
         type: String,
@@ -103,6 +110,7 @@ UserSchema.methods.toJsonAsClient = function () {
     return {
         id: this._id.toString(),
         fullName: this.fullName,
+        profilePictureUrl: this.profilePictureUrl || null,
         language: this.language || "en",
         email: this.email,
         plan: this.getPlan(),
@@ -117,6 +125,13 @@ UserSchema.methods.toJsonAsClient = function () {
         hasPassword: this.hasPassword,
         role: this.role,
         hasTeam: this.hasTeam
+    }
+}
+
+UserSchema.methods.toJsonAsPublic = function () {
+    return {
+        fullName: this.fullName,
+        profilePictureUrl: this.profilePictureUrl || null,
     }
 }
 

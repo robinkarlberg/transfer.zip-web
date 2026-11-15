@@ -45,7 +45,7 @@ const faqs = [
   },
   {
     question: "What happens to my files when they expire?",
-    answer: "Expired transfers are permanently deleted by an automated cleanup job. We don't keep backups or soft-deleted copies. Quick Transfers are never stored on our servers to begin with."
+    answer: "Expired transfers are permanently deleted by an automated cleanup job. We don't keep backups or soft-deleted copies. A transfer sent by email is extended once by 30 days if someone hasn't downloaded it by then, which you can turn off in settings. Quick Transfers are never stored on our servers to begin with."
   },
   {
     question: "Do recipients need an account to download?",

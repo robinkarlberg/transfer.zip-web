@@ -50,8 +50,11 @@ const deleteExpiredTransfers = async () => {
   logger.debug(`Deleting expired transfers...`)
   const expiredTransfers = await db.collection("transfers").find({
     $and: [
-      { expiresAt: { $lt: currentTime } },
-      { expiresAt: { $ne: 0 } }
+      { expiresAt: { $gt: new Date(0), $lt: currentTime } },
+      { $or: [
+        { finishedUploading: { $ne: true } },
+        { $expr: { $eq: ["$expiryProcessedFor", "$expiresAt"] } },
+      ] },
     ]
   }).toArray()
   for (let transfer of expiredTransfers) {

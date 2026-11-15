@@ -17,7 +17,7 @@ import { humanFileSize } from "@/lib/transferUtils"
 import { humanTimeUntil } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ROLES } from "@/lib/roles"
-import ProfilePic from "@/components/ProfilePic"
+import ProfilePictureEditor from "./ProfilePictureEditor"
 import { useState } from "react"
 import { toast } from "sonner"
 import PrivacyDataSection from "./PrivacyDataSection"
@@ -137,7 +137,7 @@ export default function ({ user, storage, team }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
         <div className="sm:col-span-full flex gap-4">
           <div className="flex items-center gap-4 min-w-0 flex-1">
-            <ProfilePic size={48} name={user.fullName || user.email} />
+            <ProfilePictureEditor user={user} />
             <div className="flex flex-col justify-center min-w-0 flex-1">
               {editingName ? (
                 <div className="flex items-center gap-2">
@@ -197,6 +197,22 @@ export default function ({ user, storage, team }) {
             <div className="flex items-center space-x-3">
               <Checkbox id="transferReceived" defaultChecked={notificationSettings.transferReceived} onCheckedChange={handleCheckedChange("transferReceived")} />
               <Label htmlFor="transferReceived" className="cursor-pointer">{t("Files Received from Transfer Request")}</Label>
+            </div>
+            <div className="flex items-center space-x-3">
+              <Checkbox id="recipientReminders" defaultChecked={notificationSettings.recipientReminders} onCheckedChange={handleCheckedChange("recipientReminders")} />
+              <Label htmlFor="recipientReminders">{t("Automatically remind recipients who have not downloaded")}</Label>
+            </div>
+            <div className="flex items-center space-x-3">
+              <Checkbox id="autoExtend" defaultChecked={notificationSettings.autoExtend} onCheckedChange={handleCheckedChange("autoExtend")} />
+              <Label htmlFor="autoExtend">{t("Automatically extend emailed transfers by 30 days if someone has not downloaded")}</Label>
+            </div>
+            <div className="flex items-center space-x-3">
+              <Checkbox id="expiryWarnings" defaultChecked={notificationSettings.expiryWarnings} onCheckedChange={handleCheckedChange("expiryWarnings")} />
+              <Label htmlFor="expiryWarnings">{t("Transfer expiring without downloads")}</Label>
+            </div>
+            <div className="flex items-center space-x-3">
+              <Checkbox id="expiredWithoutDownloads" defaultChecked={notificationSettings.expiredWithoutDownloads} onCheckedChange={handleCheckedChange("expiredWithoutDownloads")} />
+              <Label htmlFor="expiredWithoutDownloads">{t("Expired without downloads")}</Label>
             </div>
           </div>
         </div>

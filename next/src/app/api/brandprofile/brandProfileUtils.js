@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { deleteObjectFromS3, getPublicAssetUrl, uploadBufferToS3 } from "@/lib/server/publicAssets";
 import sharp from "sharp";
 
 export async function cropIconTo64Png(buffer) {
@@ -41,62 +41,12 @@ export async function dataUrlToBuffer(url) {
   return Buffer.from(buffer)
 }
 
-let cachedS3 = global.s3
-
-if (!cachedS3) {
-  cachedS3 = global.s3 = { client: null }
-}
-
-/**
- * 
- * @returns {S3Client}
- */
-function getS3Client() {
-  if (cachedS3.client) {
-    return cachedS3.client
-  }
-
-  cachedS3.client = new S3Client({
-    endpoint: process.env.S3_ENDPOINT,
-    region: process.env.S3_REGION,
-    credentials: {
-      accessKeyId: process.env.S3_ACCESS_KEY_ID,
-      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY
-    }
-  })
-
-  return cachedS3.client
-}
-
-export async function uploadBufferToS3({ buffer, bucket, key, contentType }) {
-  const client = getS3Client()
-  await client.send(new PutObjectCommand({
-    Bucket: process.env.S3_BUCKET_NAME,
-    Key: key,
-    Body: buffer,
-    ContentType: contentType
-  }))
-}
-
-export async function deleteObjectFromS3({ key }) {
-  const client = getS3Client()
-  await client.send(new DeleteObjectCommand({
-    Bucket: process.env.S3_BUCKET_NAME,
-    Key: key
-  }))
-}
-
 export function getBrandIconUrl(brandProfileId) {
-  return `${getBrandPublicBaseUrl()}/${getBrandIconPath(brandProfileId)}`
+  return getPublicAssetUrl(getBrandIconPath(brandProfileId))
 }
 
 export function getBrandBackgroundUrl(brandProfileId) {
-  return `${getBrandPublicBaseUrl()}/${getBrandBackgroundPath(brandProfileId)}`
-}
-
-function getBrandPublicBaseUrl() {
-  const baseUrl = process.env.S3_PUBLIC_URL || `${process.env.S3_ENDPOINT}/${process.env.S3_BUCKET_NAME}`
-  return baseUrl.replace(/\/+$/, "")
+  return getPublicAssetUrl(getBrandBackgroundPath(brandProfileId))
 }
 
 function getBrandIconPath(brandProfileId) {

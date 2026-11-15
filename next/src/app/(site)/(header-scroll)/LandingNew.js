@@ -11,10 +11,9 @@ import NoauthLandingCTAButton from "./NoauthLandingCTAButton"
 import NoauthLandingHeaderCTAButton from "./NoauthLandingHeaderCTAButton"
 import NewTransferFileUploadNew from "@/components/newtransfer/NewTransferFileUploadNew"
 import FreeConditional from "./FreeConditional"
-import { GithubIcon, StarIcon, ZapIcon } from "lucide-react"
+import { GithubIcon, StarIcon } from "lucide-react"
 import NewTransferFileRequest from "@/components/newtransfer/NewTransferFileRequest"
 import ConditionalLandingFileRequest from "./ConditionalLandingFileRequest"
-import { cn } from "@/lib/utils"
 import Squiggle from "@/components/Squiggle"
 import WordWheel from "@/components/WordWheel"
 
@@ -48,7 +47,7 @@ export default async function ({ mode, text = englishLandingText.hero, navText, 
             />
           }
         />
-        <div className="grow mx-auto w-full max-w-7xl px-6 flex flex-col items-center justify-center mt-8 sm:mt-0">
+        <div className="grow mx-auto w-full max-w-7xl px-6 flex flex-col items-center justify-center mt-8 sm:mt-0 pb-24">
           <h1 className="mx-auto text-center max-w-2xl text-4xl font-bold tracking-tight text-white fade-in-up">
             {text.titleBefore}{" "}
             <Squiggle className="text-primary-200"><WordWheel words={text.words} /></Squiggle>
@@ -72,17 +71,6 @@ export default async function ({ mode, text = englishLandingText.hero, navText, 
                 </Suspense>
             }
           </div>
-        </div>
-        <div className="mx-auto px-6 flex flex-col sm:flex-row items-center justify-center gap-8 mt-4 mb-16 fade-in-up-slow">
-          {[
-            { icon: <ZapIcon size={16} />, text: text.encrypted, mobile: false },
-            { icon: <ZapIcon size={16} />, text: <Link className="hover:underline" href={"https://github.com/robinkarlberg/transfer.zip-web"}>{text.openSource}</Link>, mobile: false },
-            { icon: <ZapIcon size={16} />, text: text.largeFiles, mobile: false },
-            { icon: <ZapIcon size={16} />, text: text.mobileNote, mobile: true },
-          ].map(({ icon, text, mobile }) => <div key={text} className={cn(
-            "text-shadow-sm items-center gap-2 rounded-xl font-semibold text-white",
-            mobile ? "flex sm:hidden" : "hidden sm:flex"
-          )}><span className="ms-0.5">{icon}</span> {text}</div>)}
         </div>
         <MadeInBadge />
       </div>

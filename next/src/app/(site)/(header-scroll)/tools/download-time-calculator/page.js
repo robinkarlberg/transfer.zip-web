@@ -3,7 +3,6 @@ import DownloadTimeCalculator from "@/components/tools/DownloadTimeCalculator";
 import RelatedLinks from "@/components/RelatedLinks";
 import ContentArticle from "@/components/content/ContentArticle";
 import { mdxComponents } from "@/mdx-components";
-import { ZapIcon } from "lucide-react";
 
 const { h2: H2, p: P } = mdxComponents()
 
@@ -24,12 +23,6 @@ export default function Page() {
         title="download time."
         highlightedWord="Calculate"
         subtitle="See how long a file will take to download with your current connection speed."
-        features={[
-          { icon: <ZapIcon size={16} />, text: "Instant calculation", mobile: false },
-          { icon: <ZapIcon size={16} />, text: "No data sent anywhere", mobile: false },
-          { icon: <ZapIcon size={16} />, text: "Works offline", mobile: false },
-          { icon: <ZapIcon size={16} />, text: "Instant calculation, works offline", mobile: true },
-        ]}
       >
         <DownloadTimeCalculator />
       </ToolLanding>

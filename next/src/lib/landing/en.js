@@ -2,8 +2,8 @@ export const englishLandingText = {
   "features": {
     "brandingTitle": "Custom Branding",
     "brandingDescription": "Make every transfer your own. Add your logo, background and domain for a great look.",
-    "linksTitle": "Links That Last",
-    "linksDescription": "Keep files available for up to a year, so clients can download them when they need them.",
+    "recipientsTitle": "Easy for your clients",
+    "recipientsDescription": "Clients can download your work or upload their files without creating an account.",
     "speedTitle": "Made for RAW and 8k",
     "speedDescription": "Gigabit speeds mean less waiting for files to send, and more time working on what matters.",
     "securityTitle": "Ultimate Trust & Security",
@@ -16,39 +16,65 @@ export const englishLandingText = {
     "description": "Your clients get a fast download page with your brand on it. Add your own domain, logo and theme."
   },
   "bento": {
-    "sampleMessage": "Hi! Here are the Q4 deliverables, let me know what you think.",
+    "brandingTitle": "Your work.",
+    "brandingAccent": "Your brand.",
+    "brandingDescription": "Put your name on the delivery. Use your own domain, put your logo and background on upload and download pages, and send branded emails.",
+    "brandingBrand": "North Studio",
+    "brandingProject": "Campaign files",
+    "brandingPreview": "Example download page with sample files",
+    "brandingExpiry": "Expires in 7 days",
+    "downloadFiles": "Download files",
+    "noAccountDownload": "No account needed to download.",
+    "followupsQuote": "Did you get the files?",
+    "followupsTitle": "Clients who forget to download get a",
+    "followupsAccent": "reminder.",
+    "steps": [
+      { "time": "Mon 09:12", "title": "You send the transfer.", "body": "Alex and John download it the same day." },
+      { "time": "Wed 09:12", "title": "Emma gets a reminder.", "body": "She still hasn't downloaded, so we email her the link again." },
+      { "time": "Wed 11:40", "title": "Emma downloads it.", "body": "You get an email when she does, and you never had to ask." }
+    ],
+    "transferName": "Q4 deliverables",
+    "transferMeta": "12 files · 4.2 GB",
+    "sentAt": "Sent Mon 09:12",
+    "downloadedSummary": "{downloaded} of {total} downloaded",
+    "downloaded": "Downloaded",
+    "notDownloaded": "Not downloaded",
+    "stamp": "Reminded",
+    "stampDate": "Wed 09:12",
+    "downloadedNotification": "{email} downloaded your files",
+    "lifecycle": ["Sent", "Opened", "Reminded", "Downloaded"],
     "hello": "Hey John,",
     "question": "Where should I send you the assets?",
     "reply": "Here you go:",
     "noAccount": "No need for an account :)",
-    "trackingSummary": "{viewed} of {total} viewed · {downloaded} downloaded",
-    "viewed": "Viewed",
-    "downloaded": "Downloaded",
-    "notViewed": "Not viewed",
-    "sentNotification": "Sent to {count} recipients",
-    "viewedNotification": "{email} viewed your transfer",
-    "downloadedNotification": "{email} downloaded your files",
-    "speedCaption": "Maximum download speed across regions",
-    "requestsLabel": "Transfer Requests",
-    "requestsTitle": "Receive files with a link.",
-    "requestsDescription": "Create upload links anyone can use to send you files, no account needed. Ask uploaders for their name and email, get an email when files arrive, and mark each submission as reviewed.",
-    "trackingLabel": "Delivery Receipts",
-    "trackingTitle": "See who opened your transfer.",
-    "trackingDescription": "Email a transfer to up to 30 people at once. Each recipient gets their own link, so you can see who viewed it and who downloaded it, and you get an email when they do.",
-    "speedLabel": "Speed",
-    "speedTitle": "Send files at full speed.",
-    "speedDescription": "Every file streams from high-speed servers worldwide, so your work gets shared without waiting.",
-    "securityLabel": "Privacy & Security",
-    "securityTitle": "Privacy by default.",
-    "securityDescription": "Security encompasses everything we do. Every file is encrypted at rest on our servers. We never sell your information or load third-party trackers.",
-    "eyebrow": "Features",
-    "title": "Useful features for meaningful ideas.",
-    "description": "Transfer.zip comes with all features you need to share without hassle.",
-    "encryption": "Encryption"
+    "requestsTitle": "Make it easy for clients to",
+    "requestsAccent": "send you files.",
+    "requestsDescription": "Share an upload link. They open it, add their files and click Upload. No account needed. You get an email when the files arrive.",
+    "requestsReceived": "Files received",
+    "requestsReceivedMeta": "Alex sent 8 files · 2.3 GB",
+    "deliveryTitle": "Give everyone time",
+    "deliveryAccent": "to download.",
+    "deliveryDescription": "If someone hasn't downloaded by the expiry date, we automatically extend your emailed transfer by 30 days. Your files stay available at the same link.",
+    "deliveryProject": "Campaign delivery",
+    "deliveryFiles": [
+      { "name": "Final exports", "meta": "3 files · 1.8 GB" },
+      { "name": "Original photos", "meta": "8 files · 2.3 GB" },
+      { "name": "Project files", "meta": "1 file · 100 MB" }
+    ],
+    "deliveryOriginals": "Original files. Full quality.",
+    "speedTitle": "Less waiting on",
+    "speedAccent": "files.",
+    "speedDescription": "Fast uploads and downloads give you and your clients more time to work with the files, and less time watching a progress bar.",
+    "securityTitle": "Your work stays",
+    "securityAccent": "yours.",
+    "securityDescription": "We never train AI on your files or sell your information. Stored files are encrypted at rest, and we don't load third-party trackers.",
+    "speedLabel": "Download speed",
+    "encryptionLabel": "Encryption",
+    "sampleMessage": "Hi! Here are the Q4 deliverables, let me know what you think."
   },
   "teams": {
-    "eyebrow": "Teams",
-    "title": "One account for the whole team.",
+    "title": "One plan for the",
+    "accent": "whole team.",
     "description": "Everyone gets their own 1TB and sends under the same brand. Admins keep track of who sends what.",
     "membersTitle": "Members and roles",
     "membersDescription": "Invite people by email as admins or members. Add or remove seats as the team changes.",
@@ -66,7 +92,7 @@ export const englishLandingText = {
     "invited": { "actor": "Maria Lind", "action": "invited john@brand.co", "time": "2m ago" },
     "created": { "actor": "Alex Berg", "action": "created transfer \"Q4 deliverables\"", "time": "1h ago" },
     "roleChanged": { "actor": "You", "action": "changed sam@company.xyz's role from member to admin", "time": "3h ago" },
-    "joined": { "actor": "John Smith", "action": "joined the team", "time": "1d ago" }
+    "joined": { "actor": "John Smith", "action": "joined the team", "time": "Just now" }
   },
   "founder": {
     "aiPromise": "train AI on your content.",
@@ -85,6 +111,19 @@ export const englishLandingText = {
     "promiseBefore": "We will",
     "never": "never"
   },
+  "energy": {
+    "title": "100% renewable energy.",
+    "introBefore": "The servers that move your files and the storage that keeps them run on",
+    "introHighlight": "renewable electricity",
+    "introAfter": ".",
+    "facts": [
+      "Cooled with outside air up to 98% of the year.",
+      "No water used for cooling.",
+      "Waste heat reused to heat offices."
+    ],
+    "noAi": "No unnecessary AI features everywhere.",
+    "source": "Source"
+  },
   "cta": {
     "titleBefore": "Try the",
     "titleAfter": "way to send files.",
@@ -101,7 +140,8 @@ export const englishLandingText = {
   },
   "testimonials": {
     "eyebrow": "Our Reviews",
-    "users": "Users"
+    "users": "Users",
+    "usedBy": "Used by people from"
   },
   "faq": {
     "eyebrow": "FAQ",
@@ -254,10 +294,6 @@ export const englishLandingText = {
   "hero": {
     "myTransfers": "My Transfers",
     "github": "Star on GitHub",
-    "encrypted": "Data is encrypted",
-    "openSource": "Open source",
-    "largeFiles": "Send 100GB+ for free",
-    "mobileNote": "No size limit, data is encrypted",
     "titleBefore": "Try the",
     "sendAfter": "way to send files.",
     "receiveAfter": "way to receive files.",

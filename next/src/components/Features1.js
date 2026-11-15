@@ -14,8 +14,8 @@ export default function Features1({ text = englishLandingText.features }) {
       icon: UserIcon,
     },
     {
-      name: text.linksTitle,
-      description: text.linksDescription,
+      name: text.recipientsTitle,
+      description: text.recipientsDescription,
       icon: LinkIcon,
     },
     {

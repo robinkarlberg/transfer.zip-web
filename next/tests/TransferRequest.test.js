@@ -1,5 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import TransferRequest from "@/lib/server/mongoose/models/TransferRequest"
+import User from "@/lib/server/mongoose/models/User"
+
+describe("team request author profile picture", () => {
+  it.each([undefined, "https://example.test/alex.webp"])("serializes the author's picture: %s", async profilePictureUrl => {
+    const request = new TransferRequest({})
+    request.author = new User({ email: "alex@example.test", profilePictureUrl })
+    vi.spyOn(request, "getUploadLink").mockResolvedValue("https://example.test/upload/request")
+    const json = await request.toJsonAsTeamAdmin()
+    expect(json.author.profilePictureUrl).toBe(profilePictureUrl || null)
+    expect(json.author).not.toHaveProperty("notificationSettings")
+  })
+})
 
 afterEach(() => vi.restoreAllMocks())
 

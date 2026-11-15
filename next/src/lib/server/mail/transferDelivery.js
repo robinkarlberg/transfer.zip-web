@@ -23,6 +23,7 @@ export async function queueTransferDelivery(transfer) {
         brand,
         queueKey: `transfer-share/${transfer._id}/${recipient.token}`,
         transferId: transfer._id,
+        recipientToken: recipient.token,
         quotaEmail: transfer.authorEmail,
       })
       // Clear only after durable enqueue; replay uses the same key after a crash.
@@ -38,7 +39,7 @@ export async function queueTransferDelivery(transfer) {
       await sendTransferRequestReceived(request.author.email, {
         language: request.author.language,
         name: request.name || "Untitled Request",
-        link: `${process.env.SITE_URL}/app/requests/${request._id}?submission=${transfer._id}`,
+        link: `${process.env.SITE_URL}/app/requests/${request._id}/${transfer._id}`,
         brand: request.brandProfile ? request.brandProfile.toJsonAsClient() : undefined,
         queueKey: `transfer-received/${transfer._id}`,
         transferId: transfer._id,

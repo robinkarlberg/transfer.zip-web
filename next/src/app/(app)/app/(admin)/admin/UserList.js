@@ -44,7 +44,7 @@ function Entry({ user, currentUser, onDeleteUser, onUpdateRole }) {
 
   return (
     <li className="flex items-center gap-4 p-3 bg-white rounded-lg border hover:bg-gray-50 transition">
-      <ProfilePic name={user.fullName || user.email} />
+      <ProfilePic name={user.fullName || user.email} src={user.profilePictureUrl} />
       <div className="min-w-0 flex-1">
         {user.fullName ? (
           <>

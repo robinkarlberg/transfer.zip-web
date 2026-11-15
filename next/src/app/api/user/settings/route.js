@@ -21,9 +21,12 @@ export async function PUT(req) {
   const $unset = {}
 
   if (notificationSettings) {
-    const allowedFields = ["transferViewed", "transferDownloaded", "transferReceived", "expiryWarnings"]
+    const allowedFields = ["transferViewed", "transferDownloaded", "transferReceived", "expiryWarnings", "expiredWithoutDownloads", "recipientReminders", "autoExtend"]
     for (const field of allowedFields) {
       if (notificationSettings[field] !== undefined) {
+        if (typeof notificationSettings[field] !== "boolean") {
+          return NextResponse.json(resp("Notification settings must be true or false"), { status: 400 })
+        }
         $set[`notificationSettings.${field}`] = notificationSettings[field]
       }
     }

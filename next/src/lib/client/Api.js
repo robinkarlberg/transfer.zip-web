@@ -85,6 +85,23 @@ export async function putUserSettings(payload) {
     return await put("/user/settings", payload)
 }
 
+/** @param {File} file */
+export async function putProfilePicture(file) {
+    const body = new FormData()
+    body.set("picture", file)
+    const res = await fetch(API_URL + "/user/profile-picture", {
+        method: "PUT",
+        credentials: "include",
+        headers: { [LANGUAGE_HEADER]: clientLanguage() },
+        body,
+    })
+    return parseResponse(res)
+}
+
+export async function deleteProfilePicture() {
+    return await withBody("delete", "/user/profile-picture")
+}
+
 export async function deleteOwnAccount() {
     return await withBody("delete", "/user")
 }
@@ -273,6 +290,10 @@ export async function putTransfer(transferId, data) {
 
 export async function sendTransferByEmail(transferId, emails) {
     return await post(`/transfer/${transferId}/sendbyemail`, { emails })
+}
+
+export async function sendTransferReminder(transferId, email) {
+    return await post(`/transfer/${transferId}/remind`, { email })
 }
 
 export async function newTransfer(data) {

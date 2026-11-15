@@ -1,5 +1,6 @@
 "use client"
 import { useLanguage } from "@/context/LanguageContext"
+import ProfilePic from "@/components/ProfilePic"
 import {
   UserPlusIcon,
   UserMinusIcon,
@@ -136,10 +137,13 @@ export default function ActivityFeed({ events, currentUserId }) {
         const line = actor ? `${actor} ${verb}` : capitalize(verb);
         return (
           <li key={event.id} className="flex items-start gap-2 p-2">
-            <Icon size={16} className="text-gray-400 mt-1 shrink-0" />
+            {event.actor ? (
+              <ProfilePic name={event.actor.fullName || event.actor.email} src={event.actor.profilePictureUrl} size={28} />
+            ) : <Icon size={16} className="text-gray-400 mt-1 shrink-0" />}
             <div className="flex-1 min-w-0">
               <div className="text-sm text-gray-800">{line}</div>
-              <div className="text-xs text-gray-500 mt-0.5">
+              <div className="text-xs text-gray-500 mt-0.5 flex items-center gap-1">
+                {event.actor && <Icon size={12} />}
                 {timeAgo(event.createdAt, t)}
               </div>
             </div>
