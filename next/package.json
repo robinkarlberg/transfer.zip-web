@@ -42,6 +42,7 @@
     "lucide-react": "^0.514.0",
     "moment-timezone": "^0.5.48",
     "mongoose": "^8.13.2",
+    "music-metadata": "^13.1.0",
     "next": "^15.3.5",
     "p-limit": "^6.2.0",
     "private-ip": "^3.0.2",
