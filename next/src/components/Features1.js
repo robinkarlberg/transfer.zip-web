@@ -1,6 +1,6 @@
 import { englishLandingText } from "@/lib/landing/en";
 import BIcon from "./BIcon"
-// import ProductDemoScreenshot from "@/img/ProductDemoScreenshot.png"
+import poster from "@/img/ProductDemoPoster.webp"
 import logo from "@/img/icon.png"
 import { ChartBarIcon, ChevronsUpIcon, FileArchiveIcon, LinkIcon, LockIcon, RotateCcw, RotateCwIcon, UserIcon } from "lucide-react";
 import Image from "next/image"
@@ -83,13 +83,13 @@ export default function Features1({ text = englishLandingText.features }) {
         <div className="mx-auto mt-16">
           <video
             // autoPlay
-            width={2432}
-            height={1442}
+            width={poster.width}
+            height={poster.height}
             className="mx-auto rounded-xl w-full max-w-4xl"
             loop
             controls
             // preload="none"
-            poster={"/img/ProductDemoScreenshot.png"}
+            poster={poster.src}
           >
             <source src={"/img/ProductDemo.mp4"} type="video/mp4" />
           </video>
