@@ -2,8 +2,9 @@
 import { useLanguage } from "@/context/LanguageContext"
 
 import { useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { CheckIcon, ImageIcon, Loader2, PlusIcon, XIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, ImageIcon, Loader2, PlusIcon, SendIcon, UsersIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -127,155 +128,172 @@ function NameStep({ initialName, onNext }) {
   )
 }
 
-function InviteStep({ availableSeats, onNext, onBack }) {
-  const { t } = useLanguage()
-  const [rows, setRows] = useState(() => {
-    const initial = Math.min(2, availableSeats)
-    return Array.from({ length: Math.max(1, initial) }, () => ({ email: "", role: ROLES.MEMBER }))
-  })
-  const [errors, setErrors] = useState({})
-  const [sending, setSending] = useState(false)
+const emptyInvite = () => ({ email: "", role: ROLES.MEMBER })
 
-  const filledCount = rows.filter((r) => r.email.trim()).length
-  const canAddMore = rows.length < availableSeats
+function InviteStep({ active, seats, memberCount, invites, onNext, onBack }) {
+  const { t } = useLanguage()
+  const router = useRouter()
+  const [sent, setSent] = useState([])
+  const [sending, setSending] = useState(false)
+  const pending = new Map([...sent, ...invites].map(invite => [invite.email, invite]))
+  const availableSeats = Math.max(0, seats - memberCount - pending.size)
+  const [drafts, setDrafts] = useState(() => Array.from({ length: Math.min(2, availableSeats) }, emptyInvite))
+
+  if (!active) return null
+
+  const rows = drafts.slice(0, availableSeats)
+  const emails = rows.map(row => row.email.trim().toLowerCase())
+  const filledCount = emails.filter(Boolean).length
+  const duplicates = emails.map((email, i) => {
+    if (pending.has(email)) return t("Invitation already pending")
+    if (email && emails.indexOf(email) !== i) return t("Duplicate email")
+  })
 
   const updateRow = (i, patch) => {
-    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
+    setDrafts(rows.map((row, index) => index === i ? { ...row, ...patch, error: "" } : row))
   }
 
-  const removeRow = (i) => {
-    setRows((prev) => (prev.length === 1 ? [{ email: "", role: ROLES.MEMBER }] : prev.filter((_, idx) => idx !== i)))
-  }
-
-  const addRow = () => {
-    if (!canAddMore) return
-    setRows((prev) => [...prev, { email: "", role: ROLES.MEMBER }])
+  const removeRow = i => {
+    setDrafts(rows.length === 1 ? [emptyInvite()] : rows.filter((_, index) => index !== i))
   }
 
   const handleSend = async () => {
-    const filled = rows
-      .map((r, i) => ({ ...r, i, email: r.email.trim().toLowerCase() }))
-      .filter((r) => r.email)
-
-    if (filled.length === 0) {
-      onNext()
-      return
-    }
-
-    const seen = new Set()
-    const dupErrors = {}
-    for (const r of filled) {
-      if (seen.has(r.email)) dupErrors[r.i] = t("Duplicate email")
-      seen.add(r.email)
-    }
-    if (Object.keys(dupErrors).length) {
-      setErrors(dupErrors)
-      return
-    }
-
     setSending(true)
-    setErrors({})
-    const nextErrors = {}
-    const results = await Promise.all(
-      filled.map(async (r) => {
-        try {
-          await sendTeamInvite(r.email, r.role)
-          return { i: r.i, ok: true }
-        } catch (err) {
-          return { i: r.i, ok: false, message: err.message }
-        }
-      })
-    )
-    for (const res of results) {
-      if (!res.ok) nextErrors[res.i] = res.message
-    }
+    const results = await Promise.all(rows.map(async (row, i) => {
+      const email = emails[i]
+      if (!email) return row
+      try {
+        await sendTeamInvite(email, row.role, { onlyIfNew: true })
+        return { email, role: row.role, sent: true }
+      } catch (err) {
+        return { ...row, error: err.message, code: err.code }
+      }
+    }))
     setSending(false)
-    if (Object.keys(nextErrors).length) {
-      setErrors(nextErrors)
-      const okCount = results.filter((r) => r.ok).length
-      if (okCount > 0) toast.success(t(okCount === 1 ? "1 invitation sent" : "{count} invitations sent", { count: okCount }))
+
+    const delivered = results.filter(row => row.sent)
+    const remaining = results.filter(row => !row.sent)
+    if (delivered.length) {
+      setSent(prev => [...prev, ...delivered])
+      toast.success(t(delivered.length === 1 ? "1 invitation sent" : "{count} invitations sent", { count: delivered.length }))
+    }
+    if (remaining.some(row => row.code === "SEATS_FULL" || row.code === "INVITE_PENDING")) {
+      router.refresh()
+    }
+    if (remaining.some(row => row.error)) {
+      setDrafts(remaining)
       return
     }
-    toast.success(t(results.length === 1 ? "1 invitation sent" : "{count} invitations sent", { count: results.length }))
+
+    setDrafts(Array.from({ length: Math.min(2, availableSeats - delivered.length) }, emptyInvite))
     onNext()
   }
 
-  return (
-    <StepShell
-      step={2}
-      title={t("Invite your teammates")}
-      subtitle={
-        availableSeats > 0
-          ? t(availableSeats === 1 ? "You have 1 seat available. Skip if you'd rather invite people later." : "You have {count} seats available. Skip if you'd rather invite people later.", { count: availableSeats })
-          : t("No seats left, you can add more later from billing.")
-      }
-    >
-      <div className="space-y-3">
-        {rows.map((row, i) => (
-          <div key={i} className="space-y-1">
-            <div className="flex items-center gap-2">
-              <Input
-                type="email"
-                placeholder="name@company.com"
-                value={row.email}
-                onChange={(e) => updateRow(i, { email: e.target.value })}
-                disabled={sending}
-                className="flex-1"
-              />
-              <Select
-                value={row.role}
-                onValueChange={(v) => updateRow(i, { role: v })}
-                disabled={sending}
-              >
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLE_OPTIONS.map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {t(r.label)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => removeRow(i)}
-                disabled={sending || (rows.length === 1 && !row.email)}
-                aria-label={t("Remove row")}
-              >
-                <XIcon size={16} />
-              </Button>
-            </div>
-            {errors[i] && <p className="text-xs text-red-500 pl-1">{errors[i]}</p>}
-          </div>
-        ))}
+  const seatLabel = availableSeats === 0
+    ? t("All seats in use")
+    : t(availableSeats === 1 ? "1 seat available" : "{count} seats available", { count: availableSeats })
 
-        <div>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={addRow}
-            disabled={!canAddMore || sending}
-            className="text-primary"
-          >
-            <PlusIcon size={14} /> {t("Add another")}</Button>
-          {!canAddMore && availableSeats > 0 && (
-            <p className="text-xs text-gray-500 mt-1">{t("You've reached your seat capacity. Add more from billing later.")}</p>
-          )}
+  return (
+    <StepShell step={2} title={availableSeats ? t("Invite your teammates") : t("Your team")}>
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex items-center gap-2 font-medium text-gray-900" aria-live="polite">
+          <UsersIcon size={17} className="text-primary-600" />
+          {seatLabel}
         </div>
+        <span className="shrink-0 text-gray-500 tabular-nums">
+          {memberCount + pending.size}/{seats} <span className="max-[380px]:sr-only">{t("seats used")}</span>
+        </span>
       </div>
 
-      <div className="flex justify-between mt-6">
-        <Button variant="ghost" onClick={onBack} disabled={sending}>{t("Back")}</Button>
+      {pending.size > 0 && (
+        <div className="mt-5">
+          <h2 className="font-sans text-sm font-medium text-gray-600">{t("Pending invitations")}</h2>
+          <ul className="mt-2 divide-y divide-gray-100 rounded-lg bg-gray-50 px-3">
+            {Array.from(pending.values()).map(invite => (
+              <li key={invite.email} className="flex items-center gap-2 py-3 text-sm">
+                <CheckIcon size={16} className="shrink-0 text-primary-600" />
+                <span className="min-w-0 flex-1 wrap-anywhere text-gray-900">{invite.email}</span>
+                <span className="text-xs text-gray-600">{t(invite.role === ROLES.ADMIN ? "Admin" : "Member")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="mt-5">
+          <div className="hidden sm:grid grid-cols-[1fr_8rem_2.25rem] gap-2 mb-2 text-sm font-medium text-gray-600">
+            <span>{t("Email address")}</span>
+            <span>{t("Role")}</span>
+          </div>
+          <div className="space-y-4 sm:space-y-3">
+            {rows.map((row, i) => {
+              const error = duplicates[i] || row.error
+              return (
+                <div key={i} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_8rem_2.25rem] gap-2 items-start border-t border-gray-100 pt-4 first:border-0 first:pt-0 sm:border-0 sm:pt-0">
+                  <div className="col-span-2 sm:col-span-1 min-w-0">
+                    <Input
+                      type="email"
+                      aria-label={t("Email address {number}", { number: i + 1 })}
+                      aria-invalid={!!error}
+                      aria-describedby={error ? "invite-error-" + i : undefined}
+                      placeholder="name@company.com"
+                      value={row.email}
+                      onChange={e => updateRow(i, { email: e.target.value })}
+                      disabled={sending}
+                    />
+                    {error && <p role="alert" id={"invite-error-" + i} className="mt-1.5 text-xs text-gray-700 wrap-anywhere">{error}</p>}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="sm:hidden text-sm text-gray-600">{t("Role")}</span>
+                    <Select value={row.role} onValueChange={role => updateRow(i, { role })} disabled={sending}>
+                      <SelectTrigger className="w-32" aria-label={t("Role {number}", { number: i + 1 })}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLE_OPTIONS.map(role => (
+                          <SelectItem key={role.id} value={role.id}>{t(role.label)}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => removeRow(i)}
+                    disabled={sending || (rows.length === 1 && !row.email)}
+                    aria-label={t("Remove row")}
+                  >
+                    <XIcon className="text-gray-500" />
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
+          {rows.length < availableSeats && (
+            <div className="mt-3">
+              <Button variant="ghost" size="sm" onClick={() => setDrafts([...rows, emptyInvite()])} disabled={sending} className="text-primary">
+                <PlusIcon /> {t("Add another")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mt-5 border-t border-gray-100 pt-4">
+        <Button variant="ghost" onClick={onBack} disabled={sending}>
+          <ArrowLeftIcon /> <span className="max-[360px]:sr-only">{t("Back")}</span>
+        </Button>
         {filledCount > 0 ? (
-          <Button onClick={handleSend} disabled={sending}>
-            {sending && <Loader2 className="animate-spin" size={14} />}{t("Send")} {filledCount} {t(filledCount === 1 ? "invite" : "invites")}
+          <Button onClick={handleSend} disabled={sending || duplicates.some(Boolean)}>
+            {sending ? <Loader2 className="animate-spin" /> : <SendIcon />}
+            {t(filledCount === 1 ? "Send 1 invite" : "Send {count} invites", { count: filledCount })}
           </Button>
+        ) : pending.size || !availableSeats ? (
+          <Button onClick={onNext}>{t("Next")} <ArrowRightIcon /></Button>
         ) : (
-          <Button variant="outline" onClick={onNext} disabled={sending}>{t("Skip")}</Button>
+          <Button variant="outline" onClick={onNext}>{t("Skip")}</Button>
         )}
       </div>
     </StepShell>
@@ -429,7 +447,7 @@ function BrandStep({ defaultName, onBack, onFinish }) {
   )
 }
 
-export default function OnboardingTeamPage({ team, availableSeats }) {
+export default function OnboardingTeamPage({ team, memberCount, invites }) {
   const [step, setStep] = useState(1)
   const [name, setName] = useState(team.name || "")
 
@@ -450,13 +468,14 @@ export default function OnboardingTeamPage({ team, availableSeats }) {
             }}
           />
         )}
-        {step === 2 && (
-          <InviteStep
-            availableSeats={availableSeats}
-            onBack={() => setStep(1)}
-            onNext={() => setStep(3)}
-          />
-        )}
+        <InviteStep
+          active={step === 2}
+          seats={team.seats || 0}
+          memberCount={memberCount}
+          invites={invites}
+          onBack={() => setStep(1)}
+          onNext={() => setStep(3)}
+        />
         {step === 3 && (
           <BrandStep defaultName={name} onBack={() => setStep(2)} onFinish={goFinish} />
         )}

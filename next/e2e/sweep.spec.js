@@ -47,6 +47,10 @@ const allPages = transfers => {
     { name: "dashboard-requests", url: "/app/requests", state: authFile("owner") },
     { name: "dashboard-branding", url: "/app/branding", state: authFile("owner") },
     { name: "dashboard-settings", url: "/app/settings", state: authFile("owner") },
+    {
+      name: "team-onboarding-invites", url: "/onboarding-team", state: authFile("pending-team"),
+      prepare: page => page.getByRole("button", { name: "Next", exact: true }).click(),
+    },
     { name: "team-admin-overview", url: "/app/admin", state: authFile("team-owner") },
     { name: "team-admin-members", url: "/app/admin/members", state: authFile("team-owner") },
     { name: "team-admin-transfers", url: "/app/admin/transfers", state: authFile("team-owner") },

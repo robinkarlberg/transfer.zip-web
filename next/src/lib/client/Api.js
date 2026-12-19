@@ -170,8 +170,8 @@ export async function markTeamOnboarded() {
 
 // team invite
 
-export async function sendTeamInvite(email, role, { previewIfNeeded = false, purchase } = {}) {
-    return await post("/team/invite", { email, role, previewIfNeeded, purchase })
+export async function sendTeamInvite(email, role, { previewIfNeeded = false, purchase, onlyIfNew } = {}) {
+    return await post("/team/invite", { email, role, previewIfNeeded, purchase, onlyIfNew })
 }
 
 export async function previewTeamSeatPurchase(count = 1) {

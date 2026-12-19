@@ -19,14 +19,13 @@ export default async function () {
   if (!team || user.role !== ROLES.OWNER) return redirect("/app")
   if (team.onboarded) return redirect("/app/admin")
 
-  const pendingInviteCount = await TeamInvite.countDocuments({ team: team._id })
-  const memberCount = team.users.length
-  const availableSeats = Math.max(0, (team.seats || 0) - memberCount - pendingInviteCount)
+  const invites = await TeamInvite.find({ team: team._id }).sort({ createdAt: 1 })
 
   return (
     <OnboardingTeamPage
       team={team.toJsonAsClient()}
-      availableSeats={availableSeats}
+      memberCount={team.users.length}
+      invites={invites.map(invite => invite.toJsonAsClient())}
     />
   )
 }

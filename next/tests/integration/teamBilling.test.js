@@ -4,6 +4,7 @@ import { POST as preview } from "@/app/api/team/seats/preview/route"
 import { PUT as seats } from "@/app/api/team/seats/route"
 import { PUT as extend } from "@/app/api/team/transfers/[transferId]/route"
 import { redeemTeamInviteForUser } from "@/lib/server/mongoose/helpers/teamInvites"
+import * as mail from "@/lib/server/mail/mail"
 import TeamInvite from "@/lib/server/mongoose/models/TeamInvite"
 import Team from "@/lib/server/mongoose/models/Team"
 import Transfer from "@/lib/server/mongoose/models/Transfer"
@@ -40,6 +41,41 @@ const send = fields => call(invite, { body: { email: "new@example.test", preview
 
 describe("team invitations and paid seats", () => {
   beforeEach(() => vi.clearAllMocks())
+
+  it("preserves the original onboarding invitation on retry but allows an explicit admin resend", async () => {
+    const { team } = await studio(2, 3)
+    const fields = { onlyIfNew: true, previewIfNeeded: false, role: ROLES.ADMIN }
+    expect((await send(fields)).status).toBe(200)
+    const original = await TeamInvite.findOne({ team: team.id })
+    const retry = await send({ ...fields, email: " NEW@example.test ", role: ROLES.MEMBER })
+    expect(retry).toMatchObject({ status: 409, body: { code: "INVITE_PENDING" } })
+    expect(await TeamInvite.findById(original.id)).toMatchObject({ token: original.token, role: ROLES.ADMIN })
+    expect(outbox).toHaveLength(1)
+    expect((await send({ role: ROLES.ADMIN })).status).toBe(200)
+    expect((await TeamInvite.findById(original.id)).token).not.toBe(original.token)
+    expect(outbox).toHaveLength(2)
+    expect(stripe.subscriptions.list).not.toHaveBeenCalled()
+  })
+
+  it("frees the failed invitation's seat and only mails the retry to that recipient", async () => {
+    const { team } = await studio(2, 4)
+    const fields = { onlyIfNew: true, previewIfNeeded: false }
+    await send(fields)
+    const first = await TeamInvite.findOne({ team: team.id })
+    const next = { ...fields, email: "second@example.test" }
+    const failure = vi.spyOn(mail, "sendTeamInvite").mockRejectedValueOnce(new Error("Delivery failed"))
+    try {
+      expect(await send(next)).toMatchObject({ status: 502, body: { message: "Delivery failed" } })
+    } finally {
+      failure.mockRestore()
+    }
+    expect(await TeamInvite.countDocuments({ team: team.id })).toBe(1)
+    expect((await send(next)).status).toBe(200)
+    expect((await TeamInvite.findById(first.id)).token).toBe(first.token)
+    expect(outbox.map(message => message.to)).toEqual([first.email, next.email])
+    expect(await TeamInvite.countDocuments({ team: team.id })).toBe(2)
+    expect(stripe.subscriptions.list).not.toHaveBeenCalled()
+  })
 
   it("validates the address, current membership and paid seats before quoting", async () => {
     const { owner, team } = await studio(2, 2)

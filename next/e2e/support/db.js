@@ -119,6 +119,20 @@ export async function seed(db) {
   const teamMember = await insertUser(db, "team-member", { fullName: "Marcus Member", team, role: "member" })
   await db.collection("teams").updateOne({ _id: team }, { $set: { users: [objectId(teamOwner.id), objectId(teamMember.id)] } })
 
+  for (const name of ["new-team", "pending-team"]) {
+    const { insertedId } = await db.collection("teams").insertOne({
+      name: "North Studio", plan: "teams", planStatus: "active", seats: 3, onboarded: false,
+    })
+    const owner = await insertUser(db, name, { team: insertedId })
+    await db.collection("teams").updateOne({ _id: insertedId }, { $set: { users: [objectId(owner.id)] } })
+    if (name === "pending-team") {
+      await db.collection("teaminvites").insertOne({
+        team: insertedId, invitedBy: objectId(owner.id), email: "pending@e2e.transfer.test",
+        role: "admin", token: crypto.randomUUID(), createdAt: new Date(),
+      })
+    }
+  }
+
   // Recipients in each state the tracking UI can show. No real files behind it.
   const emailed = await insertTransfer(db, {
     author: objectId(owner.id), name: "Seeded campaign files", description: "Final exports for review.",

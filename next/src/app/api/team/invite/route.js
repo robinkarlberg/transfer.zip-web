@@ -92,19 +92,32 @@ export async function POST(req) {
   }
 
   const token = crypto.randomUUID()
-  await TeamInvite.findOneAndUpdate(
+  const fields = { email, role, token, invitedBy: auth.user._id, createdAt: new Date() }
+  // Onboarding retries must never rotate a link that was already mailed.
+  const invite = await TeamInvite.findOneAndUpdate(
     { team: team._id, email },
-    { email, role, token, invitedBy: auth.user._id, createdAt: new Date() },
+    body.onlyIfNew ? { $setOnInsert: fields } : { $set: fields },
     { new: true, upsert: true, setDefaultsOnInsert: true }
   )
+  if (invite.token !== token) {
+    return NextResponse.json({ success: false, code: "INVITE_PENDING", message: "Invitation already pending" }, { status: 409 })
+  }
 
   const baseUrl = process.env.SITE_URL
   const link = `${baseUrl}/invite/${token}`
-  await sendTeamInvite(email, { language: auth.user.language,
-    teamName: team.name,
-    inviterName: auth.user.fullName || auth.user.email,
-    link
-  })
+  try {
+    await sendTeamInvite(email, {
+      language: auth.user.language,
+      teamName: team.name,
+      inviterName: auth.user.fullName || auth.user.email,
+      link,
+    })
+  } catch (err) {
+    // Release only this failed reservation, never a newer invite to the same address.
+    if (!existingInvite) await TeamInvite.deleteOne({ _id: invite._id, token })
+    logError(err).forRoute("api/team/invite/POST")
+    return NextResponse.json({ success: false, message: err.message }, { status: 502 })
+  }
 
   logTeamEvent({
     team,
