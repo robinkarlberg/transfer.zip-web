@@ -20,8 +20,8 @@ export default function OverviewSection({ team, memberCount, stats, recentEvents
   const { t, landingText } = useLanguage()
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <AdminCard>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+        <AdminCard className="col-span-2 sm:col-span-1">
           <Stat label={t("Members")} value={`${memberCount}/${team.seats}`} />
         </AdminCard>
         <AdminCard>

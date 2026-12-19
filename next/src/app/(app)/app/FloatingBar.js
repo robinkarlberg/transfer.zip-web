@@ -43,6 +43,7 @@ export default function FloatingBar({ user }) {
 
   const icons = {
     Transfer: SendIcon,
+    Admin: LayoutDashboardIcon,
     Account: UserIcon,
     Sent: ArrowUpIcon,
     Received: ArrowDownIcon,
@@ -71,14 +72,16 @@ export default function FloatingBar({ user }) {
       href === "/app/admin" ? pathname === "/app/admin" : pathname.startsWith(href);
 
     return (
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 fade-in-up">
+      <div className="fixed bottom-6 w-max left-1/2 -translate-x-1/2 z-20 fade-in-up">
         <div className="flex items-center gap-0.5 sm:gap-1 bg-gray-900 rounded-full px-2 sm:px-3 py-2 shadow-2xl">
           <Link
             href="/app/sent"
-            className="flex items-center gap-2 rounded-full px-3 sm:px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
+            aria-label={t("Back")}
+            title={t("Back")}
+            className="flex items-center gap-2 rounded-full px-2 min-[370px]:px-3 sm:px-4 py-2 text-sm font-medium text-gray-300 hover:bg-gray-800 hover:text-white transition-colors"
           >
             <ArrowLeftIcon size={16} />
-            <span className="hidden sm:inline">{t("Back")}</span>
+            <span className="hidden lg:inline">{t("Back")}</span>
           </Link>
 
           {adminNav.map((item) => {
@@ -88,15 +91,18 @@ export default function FloatingBar({ user }) {
               <Link
                 key={item.name}
                 href={item.href}
+                aria-label={item.name}
+                title={item.name}
+                aria-current={active ? "page" : undefined}
                 className={classNames(
                   active
                     ? "bg-gray-700 text-white"
                     : "text-gray-300 hover:bg-gray-800 hover:text-white",
-                  "flex items-center gap-2 rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition-colors"
+                  "flex items-center gap-2 rounded-full px-2 min-[370px]:px-3 sm:px-4 py-2 text-sm font-medium transition-colors"
                 )}
               >
                 <Icon size={16} />
-                <span className="hidden sm:inline">{item.name}</span>
+                <span className="hidden lg:inline">{item.name}</span>
               </Link>
             );
           })}
@@ -106,7 +112,7 @@ export default function FloatingBar({ user }) {
   }
 
   return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-20 fade-in-up">
+    <div className="fixed bottom-6 w-max left-1/2 -translate-x-1/2 z-20 fade-in-up">
       <div className="flex items-center gap-0.5 sm:gap-1 bg-gray-900 rounded-full px-2 sm:px-3 py-2 shadow-2xl">
         {/* Logo */}
         <Link href={language === "sv" ? "/sv" : "/"} className="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 mr-1 sm:mr-2">
@@ -116,15 +122,17 @@ export default function FloatingBar({ user }) {
         {/* Transfer Button (highlighted) */}
         <Link
           href={navigation[navigation.length - 1].href}
+          aria-label={t("Transfer")}
+          title={t("Transfer")}
           className={classNames(
             linkIsActive(navigation[navigation.length - 1].href)
               ? "bg-primary text-white"
               : "bg-primary-500 text-white hover:bg-primary",
-            "flex items-center gap-2 rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition-colors ml-2"
+            "flex items-center gap-2 rounded-full px-2 min-[370px]:px-3 sm:px-4 py-2 text-sm font-medium transition-colors ml-2"
           )}
         >
           <SendIcon size={16} />
-          <span className="hidden sm:inline">{t("Transfer")}</span>
+          <span className="hidden lg:inline">{t("Transfer")}</span>
         </Link>
 
         {/* Navigation Items */}
@@ -137,16 +145,19 @@ export default function FloatingBar({ user }) {
             <Link
               key={item.name}
               href={item.href}
+              aria-label={item.name}
+              title={item.name}
+              aria-current={active ? "page" : undefined}
               className={classNames(
                 active
                   ? "bg-gray-700 text-white"
                   : "text-gray-300 hover:bg-gray-800 hover:text-white",
-                "flex items-center gap-2 rounded-full px-3 sm:px-4 py-2 text-sm font-medium transition-colors"
+                "flex items-center gap-2 rounded-full px-2 min-[370px]:px-3 sm:px-4 py-2 text-sm font-medium transition-colors"
               )}
             >
               {Icon && <Icon size={16} />}
-              <span className="hidden sm:inline">{item.name}</span>
-              {isAdmin && <ArrowRightIcon size={14} className="hidden sm:inline" />}
+              <span className="hidden lg:inline">{item.name}</span>
+              {isAdmin && <ArrowRightIcon size={14} className="hidden lg:inline" />}
             </Link>
           );
         })}

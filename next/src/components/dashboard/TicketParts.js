@@ -28,7 +28,7 @@ export function Field({ label, sub, className, children }) {
   return (
     <div className={cn("min-w-0 border-dashed border-gray-200", className)}>
       <p className="text-xs font-medium tracking-wide text-gray-500 uppercase">{label}</p>
-      <div className="mt-1 truncate font-heading text-2xl font-bold text-gray-900 md:text-3xl">{children}</div>
+      <div className="mt-1 wrap-anywhere font-heading text-xl font-bold text-gray-900 lg:text-2xl xl:text-3xl">{children}</div>
       {sub && <p className="mt-0.5 text-sm text-gray-500">{sub}</p>}
     </div>
   )
@@ -37,7 +37,7 @@ export function Field({ label, sub, className, children }) {
 export function ValueButton({ Icon, children, ...props }) {
   return (
     <button type="button" className="group inline-flex max-w-full items-center gap-2 hover:text-primary disabled:pointer-events-none" {...props}>
-      <span className="truncate">{children}</span>
+      <span className="min-w-0 wrap-anywhere text-left">{children}</span>
       <Icon size={18} className="shrink-0 text-gray-400 group-hover:text-primary" />
     </button>
   )
@@ -106,16 +106,16 @@ export function CopyLinkButton({ link }) {
 /** Details on the left, a tear-off stub on the right with the actions, under a QR code when given a link */
 export function Ticket({ link, actions, children }) {
   return (
-    <div className="flex flex-col sm:flex-row">
-      <div className="ticket-cut-b sm:ticket-cut-r flex min-w-0 flex-1 flex-col rounded-t-xl bg-white p-5 sm:rounded-tr-none sm:rounded-bl-xl sm:p-6">
+    <div className="flex flex-col md:flex-row">
+      <div className="ticket-cut-b md:ticket-cut-r flex min-w-0 flex-1 flex-col rounded-t-xl bg-white p-5 md:rounded-tr-none md:rounded-bl-xl sm:p-6">
         {children}
       </div>
 
-      <div className="ticket-cut-t sm:ticket-cut-l relative rounded-b-xl bg-white sm:w-52 sm:shrink-0 sm:rounded-tr-xl sm:rounded-bl-none">
-        <div aria-hidden="true" className="absolute inset-x-4 top-0 border-t-2 border-dashed border-gray-300 sm:inset-x-auto sm:inset-y-4 sm:left-0 sm:border-t-0 sm:border-l-2" />
+      <div className="ticket-cut-t md:ticket-cut-l relative rounded-b-xl bg-white md:w-64 md:shrink-0 md:rounded-tr-xl md:rounded-bl-none">
+        <div aria-hidden="true" className="absolute inset-x-4 top-0 border-t-2 border-dashed border-gray-300 md:inset-x-auto md:inset-y-4 md:left-0 md:border-t-0 md:border-l-2" />
         {/* Out of flow on desktop so the ticket's height comes from the details, and the QR fills what's left */}
-        <div className={cn("flex flex-col gap-4 p-5 sm:absolute sm:inset-0 sm:p-6", !link && "sm:justify-center")}>
-          {link && <div className="hidden min-h-0 flex-1 sm:block">
+        <div className={cn("flex flex-col gap-4 p-5 md:absolute md:inset-0 sm:p-6", !link && "md:justify-center")}>
+          {link && <div className="hidden min-h-0 flex-1 md:block">
             <QRCode value={link} size={256} fgColor="#111827" style={{ width: "100%", height: "100%" }} />
           </div>}
           <div className="grid gap-2">

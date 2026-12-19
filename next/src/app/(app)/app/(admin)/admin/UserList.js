@@ -31,69 +31,50 @@ function Entry({ user, currentUser, onDeleteUser, onUpdateRole }) {
   const { t } = useLanguage()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const isOwner = user.role === ROLES.OWNER
-  const isTargetAdmin = user.role === ROLES.ADMIN
   const currIsOwner = currentUser.role === ROLES.OWNER
-  // Owner can manage any non-Owner. Admin can manage Members only -
-  // they can't promote into / demote out of ADMIN (peer-role changes
-  // are Owner-only). Mirrored on the server in
-  // api/team/users/[userId]/route.js PUT.
-  const canManageRoles = currIsOwner || (currentUser.role === ROLES.ADMIN && !isOwner && !isTargetAdmin)
-  const canDeleteUsers = currentUser.role === ROLES.OWNER
   const isSelf = currentUser.id === user.id
   const showTransferCount = currIsOwner && user.activeTransferCount > 0
 
   return (
-    <li className="flex items-center gap-4 p-3 bg-white rounded-lg border hover:bg-gray-50 transition">
+    <li className="flex items-center gap-3 rounded-lg border bg-white p-3 transition hover:bg-gray-50">
       <ProfilePic name={user.fullName || user.email} src={user.profilePictureUrl} />
-      <div className="min-w-0 flex-1">
-        {user.fullName ? (
-          <>
-            <div className="font-semibold text-gray-900 truncate">
-              {user.fullName}
-              {isSelf && <span className="text-gray-400 font-normal ml-2">{t("(you)")}</span>}
-            </div>
-            <div className="text-sm text-gray-500 truncate">{user.email}</div>
-          </>
-        ) : (
-          <div className="font-semibold text-gray-900 truncate">
-            {user.email}
-            {isSelf && <span className="text-gray-400 font-normal ml-2">{t("(you)")}</span>}
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="wrap-anywhere font-semibold text-gray-900">
+            {user.fullName || user.email}
+            {isSelf && <span className="ml-2 font-normal text-gray-500">{t("(you)")}</span>}
           </div>
-        )}
+          {user.fullName && <div className="wrap-anywhere text-sm text-gray-500">{user.email}</div>}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={"rounded-full px-2 py-0.5 text-xs font-medium " + (isOwner ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-700")}>
+            {t(capitalizeFirstLetter(user.role))}
+          </span>
+          {showTransferCount && (
+            <Link href={`/app/admin/transfers?author=${user.id}`} className="inline-flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900">
+              {user.activeTransferCount} {user.activeTransferCount === 1 ? t("transfer") : t("transfers")}
+              <ArrowRightIcon size={12} />
+            </Link>
+          )}
+        </div>
       </div>
-      {showTransferCount && (
-        <Link
-          href={`/app/admin/transfers?author=${user.id}`}
-          className="inline-flex items-center gap-1 text-xs text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-md px-2 py-1 transition whitespace-nowrap"
-        >
-          {user.activeTransferCount} {user.activeTransferCount === 1 ? t("transfer") : t("transfers")}
-          <ArrowRightIcon size={12} />
-        </Link>
-      )}
-      <div className={"text-xs font-medium px-2 py-0.5 rounded-full " + (user.role === ROLES.OWNER ? "bg-amber-100 text-amber-700" : "bg-gray-100 text-gray-700")}>
-        {t(capitalizeFirstLetter(user.role))}
-      </div>
-      <div className="relative">
+      {currIsOwner && !isOwner && !isSelf && (
         <DropdownMenu>
-          {(canManageRoles && !isSelf) && <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon"><EllipsisVerticalIcon className="w-5 h-5 text-gray-600" /></Button>
-          </DropdownMenuTrigger>}
-          <DropdownMenuContent>
-            {canManageRoles && !isOwner && !isSelf && (
-              <DropdownMenuItem onClick={() => onUpdateRole(user)}>
-                {user.role === ROLES.ADMIN ? t("Demote to Member") : t("Promote to Admin")}
-              </DropdownMenuItem>
-            )}
-            {canDeleteUsers && !isOwner && (
-              <DropdownMenuItem onClick={() => setShowDeleteModal(true)} className="text-destructive">{t("Remove")}</DropdownMenuItem>
-            )}
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t("Manage {email}", { email: user.email })}><EllipsisVerticalIcon /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => onUpdateRole(user)}>
+              {user.role === ROLES.ADMIN ? t("Demote to Member") : t("Promote to Admin")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setShowDeleteModal(true)} variant="destructive">{t("Remove")}</DropdownMenuItem>
           </DropdownMenuContent>
           {showDeleteModal && (
             <Dialog open={showDeleteModal} onOpenChange={setShowDeleteModal}>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader variant="destructive">
                   <DialogTitle>{t("Remove User")} {user.email} </DialogTitle>
-                  <DialogDescription>{t("Are you sure you want to delete this user? This action cannot be undone.")}</DialogDescription>
+                  <DialogDescription>{t("They will lose team access. Their team transfers and requests will stay with you.")}</DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
                   <Button variant="outline" onClick={() => setShowDeleteModal(false)}>{t("Cancel")}</Button>
@@ -106,12 +87,12 @@ function Entry({ user, currentUser, onDeleteUser, onUpdateRole }) {
             </Dialog>
           )}
         </DropdownMenu>
-      </div>
+      )}
     </li>
   )
 }
 
-function InviteEntry({ invite }) {
+function InviteEntry({ invite, isOwner }) {
   const { t } = useLanguage()
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [resending, setResending] = useState(false)
@@ -140,16 +121,16 @@ function InviteEntry({ invite }) {
   }
 
   return (
-    <li className="flex items-center gap-4 p-3 rounded-lg border border-dashed">
+    <li className="flex items-center gap-3 rounded-lg border border-dashed p-3">
       <ProfilePic name={invite.email} />
-      <div className="min-w-0">
-        <div className="text-sm text-gray-600 truncate">{invite.email}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+        <span className="wrap-anywhere text-sm text-gray-600">{invite.email}</span>
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">{t("Pending")} · {t(capitalizeFirstLetter(invite.role))}</span>
       </div>
-      <div className="ml-auto text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">{t("Pending")}</div>
-      <div className="relative">
+      {(isOwner || invite.role === ROLES.MEMBER) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon"><EllipsisVerticalIcon className="w-5 h-5 text-gray-600" /></Button>
+            <Button variant="ghost" size="icon" aria-label={t("Manage {email}", { email: invite.email })}><EllipsisVerticalIcon /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem disabled={resending} onClick={handleResendInvite}>
@@ -175,7 +156,7 @@ function InviteEntry({ invite }) {
             </Dialog>
           )}
         </DropdownMenu>
-      </div>
+      )}
     </li>
   )
 }
@@ -217,7 +198,7 @@ export default function UserList({ user, users, invites }) {
         />
       ))}
       {invites.map(invite => (
-        <InviteEntry key={invite.email} invite={invite} />
+        <InviteEntry key={invite.email} invite={invite} isOwner={user.role === ROLES.OWNER} />
       ))}
     </ul>
   )

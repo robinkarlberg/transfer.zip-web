@@ -1,6 +1,7 @@
 
 import { getTranslations, getLandingText, getLanguage } from "@/lib/server/language"
 import Transfer from "@/lib/server/mongoose/models/Transfer";
+import { previewType } from "@/lib/filePreview"
 import DownloadArea from "./DownloadArea";
 import { notFound } from "next/navigation";
 import dbConnect from "@/lib/server/mongoose/db";
@@ -75,7 +76,10 @@ export default async function ({ params, searchParams }) {
 
   const expiryDate = parseTransferExpiryDate(transfer.expiresAt)
 
-  let { brandProfile } = transfer
+  const { brandProfile } = transfer
+  const previews = transfer.finishedUploading && !transfer.hasPassword()
+    ? transfer.files.filter(file => file._id && previewType(file)).map(file => file.toJsonAsClient())
+    : []
 
   return (
     <>
@@ -94,7 +98,7 @@ export default async function ({ params, searchParams }) {
           language={language}
           t={t}
         >
-          <DownloadArea secretCode={secretCode} recipientToken={emailRecipient ? emailRecipient.token : undefined} />
+          <DownloadArea secretCode={secretCode} previews={previews} recipientToken={emailRecipient ? emailRecipient.token : undefined} />
         </DownloadCard>
       </DownloadPageFrame>
       {(!IS_SELFHOST && !brandProfile && !isCustomDomain) && (

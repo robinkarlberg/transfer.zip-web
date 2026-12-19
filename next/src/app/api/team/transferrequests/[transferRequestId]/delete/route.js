@@ -4,7 +4,7 @@ import TransferRequest from "@/lib/server/mongoose/models/TransferRequest"
 import { resp } from "@/lib/server/serverUtils"
 import { workerTransferDelete } from "@/lib/server/workerApi"
 import { useTeamAdminAuth } from "@/lib/server/wrappers/teamAdminAuth"
-import { logTeamEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
+import { logRequestEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 import dbConnect from "@/lib/server/mongoose/db"
 
 // Owner-only: delete any transfer request that belongs to the team
@@ -32,18 +32,7 @@ export async function POST(req, { params }) {
 
   await transferRequest.deleteOne()
 
-  logTeamEvent({
-    team: admin.team,
-    type: TEAM_EVENT.TRANSFER_REQUEST_DELETED,
-    actor: admin.user,
-    data: {
-      transferRequestId: transferRequest._id.toString(),
-      transferRequestName: transferRequest.name || "Untitled Request",
-      authorId: transferRequest.author?.toString(),
-      byAdmin: !transferRequest.author?.equals(admin.user._id),
-      deletedTransfersCount: linkedTransfers.length,
-    },
-  })
+  logRequestEvent(transferRequest, admin.user, TEAM_EVENT.TRANSFER_REQUEST_DELETED, linkedTransfers.length)
 
   return NextResponse.json(resp({ deletedTransfersCount: linkedTransfers.length }))
 }

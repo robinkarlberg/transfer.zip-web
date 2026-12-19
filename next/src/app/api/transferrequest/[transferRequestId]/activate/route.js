@@ -1,3 +1,4 @@
+import { logRequestEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 import TransferRequest from "@/lib/server/mongoose/models/TransferRequest"
 import { resp } from "@/lib/server/serverUtils"
 import { useServerAuth } from "@/lib/server/wrappers/auth"
@@ -14,9 +15,10 @@ export async function POST(req, { params }) {
   if (!transferRequest) {
     return NextResponse.json(resp("transfer request not found"), { status: 404 })
   }
-  await TransferRequest.updateOne(
-    { _id: transferRequest._id },
+  const result = await TransferRequest.updateOne(
+    { _id: transferRequest._id, author: user._id, active: false },
     { $set: { active: true } }
   )
+  if (result.modifiedCount) logRequestEvent(transferRequest, user, TEAM_EVENT.TRANSFER_REQUEST_ACTIVATED)
   return NextResponse.json(resp({}))
-} 
+}

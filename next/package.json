@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:integration": "dotenv -e ../.env -- vitest run --config vitest.integration.config.mjs",
+    "test:browser": "dotenv -e ../.env -- playwright test --project=flows",
+    "test:sweep": "dotenv -e ../.env -- playwright test --project=sweep",
+    "test:review": "node e2e/review.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.844.0",
@@ -77,6 +81,7 @@
     "zod": "^4.3.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.16",
     "@types/react": "^19.1.0",

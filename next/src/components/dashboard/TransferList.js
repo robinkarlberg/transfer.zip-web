@@ -4,10 +4,11 @@ import { useLanguage } from "@/context/LanguageContext"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import EmptySpace from "../elements/EmptySpace"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { deleteTransfer, getDownloadToken, registerTransferDownloaded } from "@/lib/client/Api"
-import { humanTimeSince, humanTimeUntil, parseTransferExpiryDate, sleep, tryCopyToClipboard } from "@/lib/utils"
+import { downloadTransfer } from "@/lib/client/download"
+import { deleteTransfer } from "@/lib/client/Api"
+import { humanTimeSince, humanTimeUntil, parseTransferExpiryDate, tryCopyToClipboard } from "@/lib/utils"
 import BIcon from "../BIcon"
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react"
 
@@ -56,45 +57,21 @@ const Entry = ({ transfer }) => {
   const expiresSoon = expiryDate && (expiryDate - new Date() <= 2 * 24 * 60 * 60 * 1000)
 
   const [loading, setLoading] = useState(false)
-  const [formData, setFormData] = useState(undefined)
-  const formRef = useRef(null)
-
   const handleDownloadClicked = async e => {
     e.stopPropagation()
     setLoading(true)
 
     try {
-      const { nodeUrl, token } = await getDownloadToken(secretCode)
-
-      await registerTransferDownloaded(secretCode)
-      setFormData({
-        url: nodeUrl + "/download",
-        token
-      })
-    }
-    catch (err) {
-      console.error(err)
-      toast.error(t("Error"), { description: err.message })
-    }
-    finally {
-      await sleep(6000)
+      await downloadTransfer(secretCode)
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    if (formData) {
-      formRef.current.submit()
-    }
-  }, [formData])
-
   return (
     <div onClick={handleClicked} className={`border border-gray-200 group text-start rounded-xl bg-white px-5 py-4 group ${disabled ? "hover:cursor-default" : "hover:cursor-pointer hover:bg-gray-100"} shadow-xs`}>
-      {hasTransferRequest && (
-        <form method={"POST"} action={formData?.url} ref={formRef} className="hidden">
-          <input hidden name="token" value={formData?.token ?? ""} readOnly />
-        </form>
-      )}
       <div className="flex gap-4">
         <div className="w-12 aspect-square flex items-center justify-center text-center bg-primary-500 text-white rounded-lg">
           {hasTransferRequest ? <ArrowDownIcon /> : <ArrowUpIcon />}

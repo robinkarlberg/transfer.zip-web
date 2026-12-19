@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   FileSender,
   FileReceiver,
@@ -219,23 +219,31 @@ describe("quick transfer protocol", () => {
     const files = [new File([patternBytes(3 * 1024 * 1024)], "photo.bin")];
     const { sender, receiver } = await setupPair(files, { chunkSize: 512 * 1024, idleTimeout: 200 });
     let receiverBytes = 0;
-    let writes = 0;
-    let release;
-    const gate = new Promise(resolve => { release = resolve; });
+    vi.useFakeTimers()
+    let writes = 0
+    const stalled = Promise.withResolvers()
+    const gate = Promise.withResolvers()
     const senderFailure = new Promise(resolve => { sender.onerror = resolve; });
     receiver.onprogress = ({ receivedBytes }) => { receiverBytes = receivedBytes; };
     const download = receiver.downloadFile(0, async () => {
-      if (++writes > 2) await gate;
-    });
+      if (++writes > 2) {
+        stalled.resolve()
+        await gate.promise
+      }
+    })
 
     try {
-      await expect(download).rejects.toBeInstanceOf(TransferTimeoutError);
-      expect(await senderFailure).toBeInstanceOf(TransferTimeoutError);
-      expect(receiverBytes).toBe(1024 * 1024);
+      await stalled.promise
+      const timedOut = expect(download).rejects.toBeInstanceOf(TransferTimeoutError)
+      await vi.advanceTimersByTimeAsync(200)
+      await timedOut
+      expect(await senderFailure).toBeInstanceOf(TransferTimeoutError)
+      expect(receiverBytes).toBe(1024 * 1024)
     } finally {
-      release();
-      sender.dispose();
-      receiver.dispose();
+      gate.resolve()
+      sender.dispose()
+      receiver.dispose()
+      vi.useRealTimers()
     }
   });
 
@@ -249,14 +257,20 @@ describe("quick transfer protocol", () => {
   it("allows slow writes as long as the transfer continues making progress", async () => {
     const files = [new File([patternBytes(32 * 1024)], "slow.bin")];
     const { sender, receiver } = await setupPair(files, { chunkSize: 4096, idleTimeout: 150 });
-    let received = 0;
-    await receiver.downloadFile(0, async chunk => {
-      await sleep(40);
-      received += chunk.byteLength;
-    });
-    expect(received).toBe(files[0].size);
-    sender.dispose();
-    receiver.dispose();
+    // Advance only the simulated disk writes. CPU contention in other suites should not consume the idle budget.
+    vi.useFakeTimers()
+    try {
+      let received = 0
+      await receiver.downloadFile(0, async chunk => {
+        await vi.advanceTimersByTimeAsync(40)
+        received += chunk.byteLength
+      })
+      expect(received).toBe(files[0].size)
+    } finally {
+      sender.dispose()
+      receiver.dispose()
+      vi.useRealTimers()
+    }
   });
 
   it("rejects the download when sending the final acknowledgement fails", async () => {

@@ -1,5 +1,7 @@
+import { IS_SELFHOST } from "@/lib/isSelfHosted"
+import { FREE_PLAN } from "@/lib/pricing"
 import { getLanguage } from "@/lib/server/language"
-import { sendTransferRequestReceived, sendTransferRequestShare, sendTransferShare } from "@/lib/server/mail/mail";
+import { sendTransferRequestShare } from "@/lib/server/mail/mail";
 import TransferRequest from "@/lib/server/mongoose/models/TransferRequest";
 import { findUsableBrandProfile } from "@/lib/server/mongoose/helpers/brandProfiles";
 import { resp } from "@/lib/server/serverUtils";
@@ -26,6 +28,9 @@ export async function POST(req) {
     return NextResponse.json(resp("Unauthorized"), { status: 401 })
   }
   const { user } = auth
+  if (!IS_SELFHOST && user.getPlan() === FREE_PLAN.id) {
+    return NextResponse.json(resp("Subscription required"), { status: 401 })
+  }
 
   const parsed = requestSchema.safeParse(await req.json())
   if (!parsed.success) {
@@ -59,31 +64,26 @@ export async function POST(req) {
   })
 
   if (emails.length > getMaxRecipientsForPlan(user.getPlan())) {
-    return NextResponse.json(resp("too many recipients"));
+    return NextResponse.json(resp("too many recipients"), { status: 400 })
+  }
+  if (emails.length && (await countRecentEmails(user.email)) + emails.length > EMAILS_PER_DAY_LIMIT) {
+    return NextResponse.json(resp("You have sent too many emails today, please contact support."), { status: 429 })
   }
 
-  if (emails?.length) {
+  // Every emailed link must work even if delivery to a later recipient fails.
+  await transferRequest.save()
+  if (emails.length) {
+    const link = await transferRequest.getUploadLink()
     for (const email of emails) {
-      const sentEmailsLastDay = await countRecentEmails(user.email)
-      if (sentEmailsLastDay >= EMAILS_PER_DAY_LIMIT) {
-        return NextResponse.json(resp("You have sent too many emails today, please contact support."));
-      }
-      const sentEmail = new SentEmail({
-        userEmail: user.email,
-        to: [email]
+      await SentEmail.create({ userEmail: user.email, to: [email] })
+      await sendTransferRequestShare(email, {
+        language: transferRequest.language, name, description, link,
+        brand: brandProfile ? brandProfile.toJsonAsClient() : undefined,
       })
-      await sentEmail.save()
-      await sendTransferRequestShare(email, { language: transferRequest.language,
-        name: name,
-        description: description,
-        link: await transferRequest.getUploadLink(),
-        brand: brandProfile ? brandProfile.toJsonAsClient() : undefined
-      })
-      await transferRequest.addSharedEmail(email)
+      transferRequest.addSharedEmail(email)
+      await transferRequest.save()
     }
   }
-
-  await transferRequest.save()
 
   if (brandProfile) {
     brandProfile.lastUsed = new Date()

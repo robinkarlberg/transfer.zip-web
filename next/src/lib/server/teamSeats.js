@@ -1,5 +1,6 @@
 import { getStripe } from "./stripe"
 import Team from "./mongoose/models/Team"
+import { PLANS } from "@/lib/pricing"
 
 const LIVE_STATUSES = ["active", "trialing", "past_due"]
 
@@ -9,6 +10,7 @@ const LIVE_STATUSES = ["active", "trialing", "past_due"]
 const PRORATION_INCREASE = "always_invoice"
 const PRORATION_DECREASE = "create_prorations"
 
+/** @param {Team} team */
 async function getTeamSubscriptionAndItem(team) {
   if (!team?.stripe_customer_id) {
     throw new Error("Team has no Stripe customer")
@@ -27,25 +29,41 @@ async function getTeamSubscriptionAndItem(team) {
   if (!item) {
     throw new Error("Team subscription has no items")
   }
+  if (item.quantity !== team.seats) {
+    throw new Error("Seat count changed. Refresh and review the new total.")
+  }
   return { stripe, sub, item }
 }
 
-export async function previewSeatPurchase(team, additionalSeats = 1) {
+function validateQuantity(quantity) {
+  const { minSeats, maxSeats } = PLANS.teams
+  if (!Number.isInteger(quantity) || quantity < minSeats || quantity > maxSeats) {
+    throw new Error("Seat count is outside the plan limits")
+  }
+}
+
+/** @param {Team} team */
+export async function previewSeatPurchase(team, additionalSeats, previousDate) {
   if (!Number.isInteger(additionalSeats) || additionalSeats < 1) {
     throw new Error("additionalSeats must be a positive integer")
   }
+  const targetQuantity = team.seats + additionalSeats
+  validateQuantity(targetQuantity)
   const { stripe, sub, item } = await getTeamSubscriptionAndItem(team)
-  const targetQuantity = item.quantity + additionalSeats
+  // Use the same proration instant on confirmation. Refresh quotes older than five minutes.
+  const now = Math.floor(Date.now() / 1000)
+  const prorationDate = Number.isInteger(previousDate) && previousDate <= now && previousDate > now - 300 ? previousDate : now
   const preview = await stripe.invoices.createPreview({
     customer: team.stripe_customer_id,
     subscription: sub.id,
     subscription_details: {
       items: [{ id: item.id, quantity: targetQuantity }],
-      proration_date: Math.floor(Date.now() / 1000),
+      proration_date: prorationDate,
       proration_behavior: PRORATION_INCREASE,
     },
   })
   return {
+    prorationDate,
     amountDue: preview.amount_due,
     total: preview.total,
     currency: preview.currency,
@@ -57,49 +75,36 @@ export async function previewSeatPurchase(team, additionalSeats = 1) {
   }
 }
 
-export async function purchaseSeats(team, additionalSeats = 1) {
-  if (!Number.isInteger(additionalSeats) || additionalSeats < 1) {
-    throw new Error("additionalSeats must be a positive integer")
-  }
-  const { stripe, sub, item } = await getTeamSubscriptionAndItem(team)
-  const targetQuantity = item.quantity + additionalSeats
-  await stripe.subscriptions.update(sub.id, {
-    items: [{ id: item.id, quantity: targetQuantity }],
-    proration_behavior: PRORATION_INCREASE,
-  })
-  // Persist immediately so concurrent invite requests in the same Node process
-  // (between our update and the webhook arriving) see the new seat count.
-  // The webhook will also update this later; we only bump up, never down.
-  await Team.updateOne(
-    { _id: team._id, $or: [{ seats: { $lt: targetQuantity } }, { seats: { $exists: false } }] },
-    { $set: { seats: targetQuantity } }
-  )
-  if ((team.seats || 0) < targetQuantity) {
-    team.seats = targetQuantity
-  }
-  return targetQuantity
+/** @typedef {Awaited<ReturnType<typeof previewSeatPurchase>>} SeatPreview */
+
+/**
+ * @param {SeatPreview} preview
+ * @param {SeatPreview | undefined} purchase
+ */
+export function confirmsSeatPreview(preview, purchase) {
+  return purchase && ["prorationDate", "currentQuantity", "targetQuantity", "amountDue", "currency", "interval", "unitAmount"]
+    .every(field => purchase[field] === preview[field])
 }
 
-// Generic seat-count setter - handles both increases and decreases. Used by
-// the inline manage-seats UI. Increases route through purchaseSeats so the
-// monotonic-increase persistence guard in that path keeps working.
-export async function setSeatCount(team, targetQuantity) {
-  if (!Number.isInteger(targetQuantity) || targetQuantity < 1) {
-    throw new Error("targetQuantity must be a positive integer")
-  }
+/**
+ * @param {Team} team
+ * @param {number} targetQuantity
+ * @param {SeatPreview} [purchase]
+ */
+export async function setSeatCount(team, targetQuantity, purchase) {
+  validateQuantity(targetQuantity)
   const { stripe, sub, item } = await getTeamSubscriptionAndItem(team)
   if (targetQuantity === item.quantity) return targetQuantity
-  if (targetQuantity > item.quantity) {
-    return purchaseSeats(team, targetQuantity - item.quantity)
+  const increasing = targetQuantity > item.quantity
+  if (increasing && (!purchase || purchase.targetQuantity !== targetQuantity || purchase.currentQuantity !== item.quantity)) {
+    throw new Error("Seat count changed. Refresh and review the new total.")
   }
   await stripe.subscriptions.update(sub.id, {
     items: [{ id: item.id, quantity: targetQuantity }],
-    proration_behavior: PRORATION_DECREASE,
+    proration_behavior: increasing ? PRORATION_INCREASE : PRORATION_DECREASE,
+    ...(increasing && { payment_behavior: "error_if_incomplete", proration_date: purchase.prorationDate }),
   })
-  await Team.updateOne(
-    { _id: team._id },
-    { $set: { seats: targetQuantity } }
-  )
-  team.seats = targetQuantity
+  // A webhook may have applied this update or a newer one while Stripe responded.
+  await Team.updateOne({ _id: team._id, seats: item.quantity }, { $set: { seats: targetQuantity } })
   return targetQuantity
 }

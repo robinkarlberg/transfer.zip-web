@@ -1,78 +1,59 @@
-
 "use client"
 import { useLanguage } from "@/context/LanguageContext"
-import Link from "next/link";
-import BIcon from "@/components/BIcon";
-import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/client/Api";
-import { humanTimeUntil } from "@/lib/utils";
-import pricing, { PLANS } from "@/lib/pricing";
-import AdminCard from "../AdminCard";
-import SeatManager from "../SeatManager";
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { API_URL } from "@/lib/client/Api"
+import { formatPrice } from "@/lib/billingCurrency"
+import { getPriceAmount, PLANS } from "@/lib/pricing"
+import AdminCard from "../AdminCard"
+import SeatManager from "../SeatManager"
 
 export default function BillingSection({ team, memberCount, pendingInvites }) {
-  const { t, landingText , language, locale } = useLanguage()
-  const tier = pricing.teamTier;
-  const { name } = tier;
-  const { displayFeatures } = landingText.plans?.[tier.id] || tier;
-  const { seats, planCancelling, planValidUntil } = team;
-
-  const timeLeft = planValidUntil ? humanTimeUntil(new Date(planValidUntil), language) : null;
-  const statusLabel = planCancelling
-    ? t("Cancelling - {0} left", { "0": timeLeft })
-    : t("Active");
-  const statusColor = planCancelling ? "bg-amber-100 text-amber-700" : "bg-primary-100 text-primary-700";
+  const { t, locale } = useLanguage()
+  const { seats, planCancelling, planValidUntil, planInterval, planCurrency } = team
+  const yearly = planInterval === "year"
+  const plan = PLANS.teams
+  const seatPrice = getPriceAmount(plan.id, yearly ? "yearly" : "monthly", planCurrency)
+  const occupied = memberCount + pendingInvites
 
   return (
     <AdminCard>
-      <div className="border rounded-xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <span className="font-bold text-lg">{name}</span>
-          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor}`}>
-            {statusLabel}
+          <h2 className="text-xl font-semibold text-gray-900">{plan.name}</h2>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${planCancelling ? "bg-amber-100 text-amber-700" : "bg-primary-100 text-primary-700"}`}>
+            {planCancelling ? t("Cancelling") : t("Active")}
           </span>
-          <span className="ml-auto text-sm text-gray-500">
-            {memberCount + pendingInvites} {t("of")} {seats} {t("seats used")}</span>
         </div>
-        <ul className="mt-4 space-y-2 text-sm text-gray-700 sm:grid grid-cols-2">
-          {displayFeatures.map((feature, i) => (
-            <li key={i} className="flex items-start gap-2">
-              <BIcon className="text-gray-400 mt-0.5" name="check" />
-              <span>{feature}</span>
-            </li>
-          ))}
-        </ul>
-        <form method="POST" className="mt-4 flex flex-row-reverse" action={API_URL + "/stripe/create-customer-portal-session"}>
-          <Button variant="secondary" className="w-full sm:w-fit">{t("Cancel or Manage Billing")}</Button>
+        <form method="POST" action={API_URL + "/stripe/create-customer-portal-session"}>
+          <Button variant="secondary">{t("Cancel or Manage Billing")}</Button>
         </form>
-        <hr className="my-4" />
-        <div className="flex flex-wrap gap-4 items-center justify-between">
-          <div>
-            <p className="font-medium text-gray-900">{t("Seats")}</p>
-            <p className="text-sm text-gray-500">
-              {seats} {t("paid")} {seats === 1 ? t("seat") : t("seats")} {t("on your subscription.")}{pendingInvites > 0 && t(" {0} pending {1}.", { "0": pendingInvites, "1": pendingInvites === 1 ? "invite" : "invites" })}
-            </p>
-          </div>
-          <SeatManager
-            currentSeats={seats || 0}
-            memberCount={memberCount}
-            pendingInvites={pendingInvites || 0}
-            minSeats={PLANS.teams.minSeats}
-            maxSeats={PLANS.teams.maxSeats}
-          />
+      </div>
+      <dl className="my-6 grid gap-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm text-gray-600">{yearly ? t("Annual plan price") : t("Monthly plan price")}</dt>
+          <dd className="text-2xl font-semibold text-gray-900">{formatPrice(seatPrice * seats, planCurrency)}</dd>
+          <dd className="text-sm text-gray-500">{seats} × {formatPrice(seatPrice, planCurrency)}</dd>
         </div>
-        <hr className="my-4" />
-        <div className="flex flex-wrap gap-4 items-center justify-between">
+        {planValidUntil && (
           <div>
-            <p className="font-medium text-gray-900">{t("Looking for something else?")}</p>
-            <p className="text-sm text-gray-500">{t("Need custom seats, volume pricing, or enterprise terms?")}</p>
+            <dt className="text-sm text-gray-600">{planCancelling ? t("Access ends") : t("Renews on")}</dt>
+            <dd className="text-2xl font-semibold text-gray-900">{new Date(planValidUntil).toLocaleDateString(locale, { dateStyle: "medium" })}</dd>
           </div>
-          <Button asChild variant="default">
-            {/* /contact is live on the production branch, it will work once we merge */}
-            <Link href={`/contact`} target="_blank" className="w-full sm:w-fit">{t("Talk to sales")}</Link>
-          </Button>
+        )}
+      </dl>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-gray-200 py-5">
+        <div>
+          <p className="font-medium text-gray-900">{occupied}/{seats} {t("seats used")}</p>
+          <p className="text-sm text-gray-600">{memberCount} {t("Members")} · {pendingInvites} {t("pending")}</p>
         </div>
+        <SeatManager currentSeats={seats} memberCount={memberCount} pendingInvites={pendingInvites}
+          minSeats={plan.minSeats} maxSeats={plan.maxSeats} />
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-5">
+        <p className="text-sm text-gray-600">{t("Need custom seats, volume pricing, or enterprise terms?")}</p>
+        <Button asChild variant="outline"><Link href="/contact">{t("Talk to sales")}</Link></Button>
       </div>
     </AdminCard>
-  );
+  )
 }

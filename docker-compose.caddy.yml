@@ -1,9 +1,25 @@
 services:
+  worker:
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:net').connect(3001, '127.0.0.1', function () { this.end() })"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   next:
     ports: []
-    
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9001/api/user').then(async res => process.exit(res.ok && (await res.json()).success ? 0 : 1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+
   signaling-server:
     ports: []
+    healthcheck:
+      test: ["CMD", "node", "-e", "const ws = new WebSocket('ws://127.0.0.1:9002'); ws.onopen = () => ws.close(); ws.onerror = () => process.exit(1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   caddy:
     image: caddy:2.8-alpine

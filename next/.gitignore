@@ -41,3 +41,5 @@ yarn-error.log*
 next-env.d.ts
 
 conf.json
+# browser tests
+/e2e/.artifacts/

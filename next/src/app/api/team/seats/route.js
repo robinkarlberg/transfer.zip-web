@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server"
-import dbConnect from "@/lib/server/mongoose/db"
-import Team from "@/lib/server/mongoose/models/Team"
 import TeamInvite from "@/lib/server/mongoose/models/TeamInvite"
 import { useServerAuth } from "@/lib/server/wrappers/auth"
-import { setSeatCount } from "@/lib/server/teamSeats"
+import { confirmsSeatPreview, previewSeatPurchase, setSeatCount } from "@/lib/server/teamSeats"
 import { logTeamEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 import { logError } from "@/lib/server/errors"
 import { ROLES } from "@/lib/roles"
@@ -28,10 +26,8 @@ export async function PUT(req) {
     return NextResponse.json({ success: false, message: "seats must be a positive integer" }, { status: 400 })
   }
 
-  await dbConnect()
-
-  const team = await Team.findOne({ users: auth.user._id })
-  if (!team) {
+  const { team } = auth
+  if (!team || !team.users.some(id => id.equals(auth.user._id))) {
     return NextResponse.json({ success: false, message: "Team not found" }, { status: 404 })
   }
 
@@ -56,12 +52,22 @@ export async function PUT(req) {
   }
 
   const previousSeats = team.seats || 0
+  if (body.currentSeats !== previousSeats) {
+    return NextResponse.json({ success: false, code: "SEATS_CHANGED", message: "Seat count changed. Refresh and review the new total." }, { status: 409 })
+  }
   if (target === previousSeats) {
     return NextResponse.json({ success: true, seats: previousSeats })
   }
 
   try {
-    await setSeatCount(team, target)
+    let preview
+    if (target > previousSeats) {
+      preview = await previewSeatPurchase(team, target - previousSeats, body.purchase?.prorationDate)
+      if (!confirmsSeatPreview(preview, body.purchase)) {
+        return NextResponse.json({ success: false, code: "QUOTE_CHANGED", message: "The price changed. Review the new total." }, { status: 409 })
+      }
+    }
+    await setSeatCount(team, target, preview)
   } catch (err) {
     logError(err).forRoute("api/team/seats/PUT")
     return NextResponse.json({ success: false, message: err.message }, { status: 502 })

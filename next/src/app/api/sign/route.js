@@ -1,17 +1,18 @@
+import { randomUUID } from "node:crypto"
 import dbConnect from "@/lib/server/mongoose/db"
 import Transfer from "@/lib/server/mongoose/models/Transfer"
 import { resp } from "@/lib/server/serverUtils"
 import { workerSign } from "@/lib/server/workerApi"
-import { useServerAuth } from "@/lib/server/wrappers/auth"
+import { previewType } from "@/lib/filePreview"
 import { NextResponse } from "next/server"
 
 // Signing token for auth to a transfer.zip node server
 export async function POST(req) {
   await dbConnect()
 
-  const { secretCode, scope } = await req.json()
+  const { secretCode, scope, fileId } = await req.json()
 
-  if (["upload", "download"].includes(scope)) {
+  if (["upload", "download", "preview"].includes(scope)) {
     const transfer = await Transfer.findOne({ secretCode: { $eq: secretCode } }).populate("author transferRequest")
     if (!transfer) return NextResponse.json(resp("transfer not found"), { status: 404 })
 
@@ -47,23 +48,31 @@ export async function POST(req) {
 
       return NextResponse.json(resp({ token }))
     }
-    else if (scope == "download") {
+    else {
       if (!transfer.finishedUploading) {
         return NextResponse.json(resp("Transfer has not finished uploading, so you can not download it yet."), { status: 409 })
       }
-
-      // Let worker sign token, then return back to the user
-      const { token } =
-        await workerSign({
-          ...basePayload,
-          name: transfer.files.length == 1 ? transfer.files[0].name : `${transfer.name} - Transfer.zip`,
-          scope: "download"
-        }, "1m")
 
       let nodeUrl = transfer.nodeUrl
       if (process.env.NEXT_PUBLIC_DL_DOMAIN) {
         nodeUrl = nodeUrl.replaceAll("transfer.zip", process.env.NEXT_PUBLIC_DL_DOMAIN)
       }
+      if (scope === "preview") {
+        const file = typeof fileId === "string" && transfer.files.id(fileId)
+        if (!file || !previewType(file) || transfer.hasPassword() || transfer.expiresAt <= new Date()) {
+          return NextResponse.json(resp("Preview unavailable"), { status: 404 })
+        }
+        const { token } = await workerSign({
+          tid: basePayload.tid, filesCount: basePayload.filesCount, scope, fileId: file.id, size: file.size,
+        }, "1m")
+        return NextResponse.json(resp({ token, nodeUrl }))
+      }
+
+      const { token } = await workerSign({
+        ...basePayload,
+        name: transfer.files.length === 1 ? transfer.files[0].name : `${transfer.name} - Transfer.zip`,
+        scope, downloadId: randomUUID(),
+      }, "1m")
       return NextResponse.json(resp({ token, nodeUrl }))
     }
   }

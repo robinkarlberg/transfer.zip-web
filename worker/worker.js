@@ -10,6 +10,7 @@ import { getPrivateKey, getPublicKey } from "./lib/keyManager.js"
 import { lookup } from "doc999tor-fast-geoip"
 import pino from "pino"
 import { runEmailQueue } from "./lib/mailQueue.js"
+import { deleteExpiredTransfers } from "./lib/transferCleanup.js"
 
 const PINO_CONF = {
   level: "info",
@@ -44,25 +45,10 @@ async function dbConnect() {
 
 await dbConnect()
 
-const deleteExpiredTransfers = async () => {
-  const currentTime = new Date()
-
+const cleanupExpiredTransfers = async () => {
   logger.debug(`Deleting expired transfers...`)
-  const expiredTransfers = await db.collection("transfers").find({
-    $and: [
-      { expiresAt: { $gt: new Date(0), $lt: currentTime } },
-      { $or: [
-        { finishedUploading: { $ne: true } },
-        { $expr: { $eq: ["$expiryProcessedFor", "$expiresAt"] } },
-      ] },
-    ]
-  }).toArray()
-  for (let transfer of expiredTransfers) {
-    await controlTransferDelete(transfer.nodeUrl, transfer._id.toString())
-    await db.collection("transfers").deleteOne({ _id: transfer._id })
-  }
-
-  logger.info(`Deleted ${expiredTransfers.length} expired transfers`)
+  const deleted = await deleteExpiredTransfers(db, controlTransferDelete)
+  logger.info(`Deleted ${deleted} expired transfers`)
 }
 
 app.post("/sign", async (req, reply) => {
@@ -90,8 +76,8 @@ app.post("/forward-node-control/*", async (req, reply) => {
   return res
 })
 
-cron.schedule("*/15 * * * *", deleteExpiredTransfers)
-deleteExpiredTransfers()
+cron.schedule("*/15 * * * *", cleanupExpiredTransfers)
+cleanupExpiredTransfers()
 
 const NEXT_INTERNAL_URL = process.env.NEXT_INTERNAL_URL
   || (process.env.NODE_ENV === "development" ? "http://localhost:3000" : "http://next:9001")

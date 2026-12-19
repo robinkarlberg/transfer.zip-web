@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import TransferRequest from "@/lib/server/mongoose/models/TransferRequest"
 import { resp } from "@/lib/server/serverUtils"
 import { useTeamAdminAuth } from "@/lib/server/wrappers/teamAdminAuth"
-import { logTeamEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
+import { logRequestEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 import dbConnect from "@/lib/server/mongoose/db"
 
 // Owner-only: deactivate any request link that belongs to the team.
@@ -23,17 +23,7 @@ export async function POST(req, { params }) {
     transferRequest.active = false
     await transferRequest.save()
 
-    logTeamEvent({
-      team: admin.team,
-      type: TEAM_EVENT.TRANSFER_REQUEST_DEACTIVATED,
-      actor: admin.user,
-      data: {
-        transferRequestId: transferRequest._id.toString(),
-        transferRequestName: transferRequest.name || "Untitled Request",
-        authorId: transferRequest.author?.toString(),
-        byAdmin: !transferRequest.author?.equals(admin.user._id),
-      },
-    })
+    logRequestEvent(transferRequest, admin.user, TEAM_EVENT.TRANSFER_REQUEST_DEACTIVATED)
   }
 
   return NextResponse.json(resp({}))

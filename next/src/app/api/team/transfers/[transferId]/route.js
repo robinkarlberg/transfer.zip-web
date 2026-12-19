@@ -1,3 +1,4 @@
+import mongoose from "mongoose"
 import { getTranslations } from "@/lib/server/language"
 import { NextResponse } from "next/server"
 import Transfer from "@/lib/server/mongoose/models/Transfer"
@@ -40,10 +41,20 @@ export async function PUT(req, { params }) {
       return NextResponse.json(resp(t("expiresAt cannot be more than {days} days from transfer creation", { days: maxDays })), { status: 400 })
     }
 
+    if (transfer.expiresAt && expiresAtDate <= transfer.expiresAt) {
+      return NextResponse.json(resp("Choose a date after the current expiry."), { status: 409 })
+    }
+    // A concurrent automatic or manual extension must survive a stale dialog.
+    transfer.$where = { expiresAt: transfer.expiresAt || null, team: admin.team._id }
     transfer.setExpiry(expiresAtDate)
   }
 
-  await transfer.save()
+  try {
+    await transfer.save()
+  } catch (err) {
+    if (!(err instanceof mongoose.Error.DocumentNotFoundError)) throw err
+    return NextResponse.json(resp("Transfer changed. Refresh and try again."), { status: 409 })
+  }
 
   return NextResponse.json(resp({ transfer: await transfer.toJsonAsTeamAdmin() }))
 }

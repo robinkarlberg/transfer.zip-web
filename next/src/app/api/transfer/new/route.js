@@ -12,7 +12,9 @@ import { getConf } from '@/lib/server/config'
 import { toLargeRegion } from '@/lib/server/region'
 import { workerGeoSlow } from '@/lib/server/workerApi'
 import { EXPIRATION_TIMES } from '@/lib/constants'
-import { LIMIT } from '@/lib/pricing'
+import { LIMIT, FREE_PLAN } from "@/lib/pricing"
+import { IS_SELFHOST } from "@/lib/isSelfHosted"
+import { getMaxRecipientsForPlan } from "@/lib/getMaxRecipientsForPlan"
 import dbConnect from '@/lib/server/mongoose/db'
 import * as EmailValidator from 'email-validator';
 import {
@@ -28,7 +30,7 @@ const fileSchema = z.object({
   tmpId: z.string(),
   name: z.string(),
   relativePath: z.string().optional(),
-  size: z.number(),
+  size: z.number().int().nonnegative(),
   type: z.string().optional(),
 })
 
@@ -80,25 +82,33 @@ const validateAndAuthorize = async (body, auth) => {
     // Validate transfer request exists
     const transferRequest = await TransferRequest.findOne({
       secretCode: data.transferRequestSecretCode
-    }).populate('brandProfile')
+    }).populate("brandProfile").populate({ path: "author", populate: { path: "team" } })
 
     if (!transferRequest) {
       return { error: "Transfer request not found", status: 404 }
     }
-    if (!transferRequest.active) {
+    if (!transferRequest.active || !transferRequest.author ||
+        (!IS_SELFHOST && transferRequest.author.getPlan() === FREE_PLAN.id)) {
       return { error: "This file request is closed", status: 409 }
     }
     if (transferRequest.requireIdentification && (!data.submission.name || !data.submission.email)) {
       return { error: "Enter your name and email address to upload to this request", status: 400 }
     }
 
+    if (transferRequest.team && !transferRequest.author.team?._id.equals(transferRequest.team)) {
+      return { error: "This file request is closed", status: 409 }
+    }
     return { data, transferRequest }
   }
   else {
     // Regular transfer - requires paid plan
     const plan = auth?.user?.getPlan()
-    if (!plan || plan === "free") {
+    if (!plan || plan === FREE_PLAN.id) {
       return { error: "Subscription required", status: 401 }
+    }
+
+    if (data.emails && data.emails.length > getMaxRecipientsForPlan(plan)) {
+      return { error: "too many recipients", status: 400 }
     }
 
     // Check expiration time is allowed for user's plan (delegates to team plan if applicable)
@@ -155,6 +165,17 @@ export async function POST(req) {
     }
 
     const { name, description, expiresInDays, files, emails, brandProfileId } = data
+
+    if (!IS_SELFHOST) {
+      // Guest uploads use the request owner's allowance, even when the visitor is signed in.
+      const owner = transferRequest ? transferRequest.author : auth.user
+      const { availableStorageBytes } = await owner.getStorage()
+      const total = files.reduce((bytes, file) => bytes + file.size, 0)
+      if (total > availableStorageBytes) {
+        const message = transferRequest ? "This file request does not have enough storage." : "Not enough storage for these files."
+        return NextResponse.json(resp(message), { status: 409 })
+      }
+    }
 
     // Validate brand profile is one the user can use (own profile, or
     // a team profile if the user is on a team)

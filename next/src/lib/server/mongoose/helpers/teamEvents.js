@@ -17,3 +17,23 @@ export function logTeamEvent({ team, type, actor, data }) {
         logError(err).forRoute("teamEvents.logTeamEvent")
     })
 }
+
+/**
+ * @param {import("../models/TransferRequest").default} request
+ * @param {import("../models/User").default} actor
+ */
+export function logRequestEvent(request, actor, type, deletedTransfersCount) {
+    if (!request.team) return
+    logTeamEvent({
+        team: request.team,
+        type,
+        actor,
+        data: {
+            transferRequestId: request.id,
+            transferRequestName: request.name || "Untitled Request",
+            authorId: request.author.toString(),
+            byAdmin: !request.author.equals(actor._id),
+            deletedTransfersCount,
+        },
+    })
+}

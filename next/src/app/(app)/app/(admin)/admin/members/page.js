@@ -4,6 +4,7 @@ import GenericPage from "@/components/dashboard/GenericPage";
 import { useServerAuth } from "@/lib/server/wrappers/auth";
 import TeamInvite from "@/lib/server/mongoose/models/TeamInvite";
 import Transfer from "@/lib/server/mongoose/models/Transfer";
+import { PLANS } from "@/lib/pricing"
 import { ROLES } from "@/lib/roles";
 import MembersSection from "../sections/MembersSection";
 import AddUserButton from "../AddUserButton";
@@ -41,12 +42,15 @@ export default async function TeamMembersPage() {
   const occupied = teamUsers.length + invites.length;
   const atCapacity = occupied >= team.seats;
 
+  const isOwner = user.role === ROLES.OWNER
+  const canInvite = occupied < PLANS.teams.maxSeats && (isOwner || !atCapacity)
+
   const side = (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <span>
-        {occupied}/{team.seats} {t("seats used")}{invites.length > 0 && ` (${invites.length} pending)`}
+        {occupied}/{team.seats} {t("seats used")}{invites.length > 0 && ` (${invites.length} ${t("pending")})`}
       </span>
-      <AddUserButton atCapacity={atCapacity} />
+      {canInvite && <AddUserButton isOwner={isOwner} atCapacity={atCapacity} />}
     </div>
   );
 

@@ -11,7 +11,7 @@ export default function DownloadPageFrame({ brandProfile, header, backgroundAlt,
         <Image
           fill
           alt={backgroundAlt}
-          className="object-center object-cover pointer-events-none"
+          className="-z-10 object-center object-cover pointer-events-none"
           src={brandProfile.backgroundUrl}
         />
       ) : (

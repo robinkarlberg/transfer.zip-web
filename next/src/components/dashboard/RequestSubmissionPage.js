@@ -1,13 +1,14 @@
 "use client"
 import { useLanguage } from "@/context/LanguageContext"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { ArrowDownIcon, CheckIcon, FileIcon, FilmIcon, ImageIcon, Loader2, MusicIcon, RotateCcwIcon, UserIcon } from "lucide-react"
 import { toast } from "sonner"
 import GenericPage from "./GenericPage"
 import { Field, formatDate, Ticket } from "./TicketParts"
 import { Button } from "@/components/ui/button"
-import { getDownloadToken, registerTransferDownloaded, reviewRequestSubmission } from "@/lib/client/Api"
+import { downloadTransfer } from "@/lib/client/download"
+import { reviewRequestSubmission } from "@/lib/client/Api"
 import { cn, humanTimeUntil, parseTransferExpiryDate } from "@/lib/utils"
 import { humanFileSize } from "@/lib/transferUtils"
 
@@ -27,24 +28,15 @@ export default function RequestSubmissionPage({ request, submission: initialSubm
   const [fileLimit, setFileLimit] = useState(FILES_SHOWN)
   const [reviewing, setReviewing] = useState(false)
   const [downloading, setDownloading] = useState(false)
-  const [download, setDownload] = useState(null)
-  const formRef = useRef(null)
-
   const { name, email, message } = submission.submission
   const receivedAt = new Date(submission.receivedAt)
   const expiryDate = parseTransferExpiryDate(submission.expiresAt)
   const expired = expiryDate && expiryDate <= new Date()
 
-  useEffect(() => {
-    if (download) formRef.current.submit()
-  }, [download])
-
   const handleDownload = async () => {
     setDownloading(true)
     try {
-      const { nodeUrl, token } = await getDownloadToken(submission.secretCode)
-      await registerTransferDownloaded(submission.secretCode)
-      setDownload({ url: `${nodeUrl}/download`, token })
+      await downloadTransfer(submission.secretCode)
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -71,9 +63,6 @@ export default function RequestSubmissionPage({ request, submission: initialSubm
       { label: t("Requests"), href: "/app/requests" },
       { label: request.hasName ? request.name : t("Untitled Request"), href: `/app/requests/${request.id}` },
     ]}>
-      {download && <form ref={formRef} method="POST" action={download.url} hidden>
-        <input type="hidden" name="token" value={download.token} readOnly />
-      </form>}
       <div className="space-y-4">
         <Ticket actions={<>
           <Button onClick={handleDownload} disabled={downloading || !!expired}>

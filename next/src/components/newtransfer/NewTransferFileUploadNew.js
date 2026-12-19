@@ -1,4 +1,5 @@
 "use client"
+import { getMaxRecipientsForPlan } from "@/lib/getMaxRecipientsForPlan"
 import { useLanguage } from "@/context/LanguageContext"
 
 import { QUICK_PATHS, RECEIVE_PATHS } from "@/lib/landing/routes";
@@ -15,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { newTransfer } from "@/lib/client/Api";
 import { prepareTransferFiles, uploadFiles } from "@/lib/client/uploader";
 import { EXPIRATION_TIMES } from "@/lib/constants";
-import { getLimit, LIMIT } from "@/lib/pricing";
+import { getLimit, LIMIT, PLANS } from "@/lib/pricing";
 import { useRouter } from "next/navigation";
 import Progress from "../elements/Progress";
 
@@ -65,14 +66,7 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
   const [uploadProgressMap, setUploadProgressMap] = useState(null)
   const [finished, setFinished] = useState(false)
   const [uploadingFiles, setUploadingFiles] = useState(false)
-  const [filesToUpload, setFilesToUpload] = useState(null)
-
-  const totalBytesToSend = useMemo(() => {
-    if (filesToUpload) {
-      return filesToUpload.reduce((total, file) => total + file.size, 0);
-    }
-    return 0;
-  }, [filesToUpload]);
+  const totalBytesToSend = useMemo(() => files.reduce((total, file) => total + file.size, 0), [files])
 
   const bytesTransferred = useMemo(() => {
     if (!uploadProgressMap) return 0
@@ -138,7 +132,6 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
           body: text.addRecipients
         })
 
-      setFilesToUpload(files) // Just to be safe
       setUploadingFiles(true)
 
       const formData = new FormData(form)
@@ -244,10 +237,6 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
     folderInputRef.current.click()
   }
 
-  const totalFileSize = useMemo(() => {
-    return files.reduce((total, file) => total + file.size, 0);
-  }, [files]);
-
   // Folder picks collapse to one row per top-level folder, so a huge folder is one row, not thousands
   const fileEntries = useMemo(() => groupFilesByFolder(files, file => file.webkitRelativePath || file.name), [files])
   const unlistedCount = files.length - fileEntries.slice(0, FILE_ROWS_LISTED).reduce((total, entry) => total + entry.count, 0)
@@ -262,30 +251,12 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
 
     if (!value) return
 
-    if ((!user || user.plan == "free")) {
-      if (emailRecipients.length >= 2) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: <><Link className="text-primary underline hover:text-primary-light" target="_blank" href="/pricing">{text.upgrade}</Link> {text.upgradeRecipients}</>
-        })
-        return
-      }
-    }
-    else {
-      if (user.plan == "starter" && emailRecipients.length >= 10) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: text.starterRecipients
-        })
-        return
-      }
-      if (user.plan == "pro" && emailRecipients.length >= 30) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: text.proRecipients
-        })
-        return
-      }
+    if (emailRecipients.length >= getMaxRecipientsForPlan(user?.plan)) {
+      const body = payingUser
+        ? (user.plan === PLANS.starter.id ? text.starterRecipients : text.proRecipients)
+        : <><Link className="text-primary underline hover:text-primary-light" target="_blank" href="/pricing">{text.upgrade}</Link> {text.upgradeRecipients}</>
+      displayErrorMessage({ title: text.errorTitle, body })
+      return
     }
 
     // Basic email validation regex pattern
@@ -372,7 +343,7 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
     <>
       <Button onClick={handlePickFiles} size={"sm"} variant={"outline"}><PlusIcon /> {text.files}</Button>
       <Button onClick={handleSelectFolder} size={"sm"} variant={"outline"}><FolderPlusIcon /> {text.folder}</Button>
-      <span className="ms-auto text-gray-500 text-sm me-2 hidden sm:inline">{humanFileSize(totalFileSize, true)}</span>
+      <span className="ms-auto text-gray-500 text-sm me-2 hidden sm:inline">{humanFileSize(totalBytesToSend, true)}</span>
     </>
   )
 

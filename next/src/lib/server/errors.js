@@ -1,7 +1,8 @@
 function createLogBuilder(level, error) {
-  const data = {
-    ...error
-  };
+  // Spreading alone loses an Error's message and stack (not enumerable) and splits a string into characters.
+  const data = typeof error === "string"
+    ? { message: error }
+    : error instanceof Error ? { ...error, message: error.message, stack: error.stack } : { ...error };
 
   let logged = false;
 

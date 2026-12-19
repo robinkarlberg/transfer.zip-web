@@ -1,3 +1,4 @@
+import { logRequestEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 import Transfer from "@/lib/server/mongoose/models/Transfer"
 import TransferRequest from "@/lib/server/mongoose/models/TransferRequest"
 import { resp } from "@/lib/server/serverUtils"
@@ -28,6 +29,7 @@ export async function POST(req, { params }) {
   }
 
   await transferRequest.deleteOne()
+  logRequestEvent(transferRequest, user, TEAM_EVENT.TRANSFER_REQUEST_DELETED, linkedTransfers.length)
 
   return NextResponse.json(resp({ deletedTransfersCount: linkedTransfers.length }))
 }

@@ -39,14 +39,20 @@ export const createCookieParams = () => {
 // the uploader's dashboard entirely (it shows only in the owner's Received).
 // Resolving the owned request IDs up front also means an orphan transfer
 // (request since deleted) can never match.
-export const listTransfersForUser = async (user) => {
+/** @param {import("./mongoose/models/User").default} user */
+export const ownedTransferFilter = async (user) => {
   const ownedRequestIds = await TransferRequest.find({ author: user._id }).distinct("_id")
-  return Transfer.find({
+  return {
     $or: [
       { author: user._id, transferRequest: null },
       { transferRequest: { $in: ownedRequestIds } }
     ]
-  }).sort({ createdAt: -1 })
+  }
+}
+
+/** @param {import("./mongoose/models/User").default} user */
+export const listTransfersForUser = async (user) => {
+  return Transfer.find(await ownedTransferFilter(user)).sort({ createdAt: -1 })
 }
 
 // Team-wide list for the Owner/Admin dashboard.

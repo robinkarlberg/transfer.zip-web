@@ -1,7 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import User from "@/lib/server/mongoose/models/User";
 import Team from "@/lib/server/mongoose/models/Team";
-import { FEATURE, LIMIT } from "@/lib/pricing";
+import { FEATURE, LIMIT, PLANS } from "@/lib/pricing";
+
+vi.mock("@/lib/isSelfHosted", () => ({ IS_SELFHOST: false }))
 
 describe("profile picture serialization", () => {
   it("keeps existing accounts on the generated avatar", () => {
@@ -264,3 +266,31 @@ describe("User.updateSubscription", () => {
     expect(() => u.updateSubscription({ plan: "enterprise" })).toThrow(/invalid/);
   });
 });
+
+it("uses the team's billing period and status instead of a previous personal trial", () => {
+  const end = new Date("2027-01-15T12:00:00Z")
+  const team = new Team({ plan: PLANS.teams.id, planStatus: "active", planValidUntil: end, planCancelling: true })
+  const user = new User({ team, planStatus: "trialing", planValidUntil: new Date(0) })
+  expect(user.toJsonAsClient()).toMatchObject({ plan: PLANS.teams.id, planValidUntil: end, planCancelling: true, isTrial: false })
+  user.team = undefined
+  expect(user.toJsonAsClient()).toMatchObject({ planValidUntil: new Date(0), planCancelling: false, isTrial: true })
+})
+
+describe("per-seat storage", () => {
+  it("uses the team's limit while a member belongs to it", () => {
+    const team = new Team({ plan: PLANS.teams.id, planStatus: "active", seats: 5 })
+    const user = new User({ team, customMaxStorageBytes: 123 })
+    expect(user.getStorageLimit()).toBe(1e12)
+    team.customLimits.storage = 5e12
+    expect(user.getStorageLimit()).toBe(5e12)
+    user.team = undefined
+    expect(user.getStorageLimit()).toBe(123)
+  })
+
+  it("honors personal storage overrides including zero", () => {
+    const user = new User({ plan: PLANS.starter.id, planStatus: "active" })
+    expect(user.getStorageLimit()).toBe(200e9)
+    user.customLimits.storage = 0
+    expect(user.getStorageLimit()).toBe(0)
+  })
+})

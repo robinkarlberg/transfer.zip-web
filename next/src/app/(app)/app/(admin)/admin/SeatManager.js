@@ -38,6 +38,7 @@ export default function SeatManager({
   const [target, setTarget] = useState(currentSeats)
   const [preview, setPreview] = useState(null)
   const [loadingPreview, setLoadingPreview] = useState(false)
+  const [quoteVersion, setQuoteVersion] = useState(0)
   const [previewError, setPreviewError] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -62,12 +63,13 @@ export default function SeatManager({
       .catch(err => { if (!cancelled) setPreviewError(err.message) })
       .finally(() => { if (!cancelled) setLoadingPreview(false) })
     return () => { cancelled = true }
-  }, [open, delta])
+  }, [open, delta, quoteVersion])
 
   const handleOpenChange = (next) => {
+    if (saving) return
     setOpen(next)
-    if (!next) {
-      setTarget(currentSeats)
+    if (next) setTarget(currentSeats)
+    else {
       setError("")
       setPreview(null)
       setPreviewError("")
@@ -82,7 +84,7 @@ export default function SeatManager({
     setSaving(true)
     setError("")
     try {
-      await updateTeamSeats(target)
+      await updateTeamSeats(target, currentSeats, delta > 0 ? preview : undefined)
       toast.success(
         delta > 0
           ? t("Added {0} {1}", { "0": delta, "1": delta === 1 ? "seat" : "seats" })
@@ -91,6 +93,16 @@ export default function SeatManager({
       setOpen(false)
       router.refresh()
     } catch (err) {
+      if (err.code === "SEATS_CHANGED") {
+        router.refresh()
+        setOpen(false)
+        toast.error(err.message)
+        return
+      }
+      if (err.code === "QUOTE_CHANGED") {
+        setPreview(null)
+        setQuoteVersion(version => version + 1)
+      }
       setError(err.message)
     } finally {
       setSaving(false)
@@ -98,7 +110,7 @@ export default function SeatManager({
   }
 
   const canDecrement = target > floor
-  const canIncrement = target < ceiling
+  const canIncrement = target < ceiling && floor <= ceiling
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -117,6 +129,7 @@ export default function SeatManager({
               variant="outline"
               size="icon"
               onClick={() => setTarget(entry => Math.max(entry - 1, floor))}
+              aria-label={t("Remove seat")}
               disabled={!canDecrement || saving}
             >
               <MinusIcon size={16} />
@@ -126,7 +139,8 @@ export default function SeatManager({
               type="button"
               variant="outline"
               size="icon"
-              onClick={() => setTarget(entry => Math.min(entry + 1, ceiling))}
+              onClick={() => setTarget(entry => Math.min(Math.max(entry + 1, floor), ceiling))}
+              aria-label={t("Add seat")}
               disabled={!canIncrement || saving}
             >
               <PlusIcon size={16} />
@@ -139,7 +153,7 @@ export default function SeatManager({
 
           {delta > 0 && (
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
-              {loadingPreview || !preview ? (
+              {previewError ? <p role="alert">{previewError}</p> : loadingPreview || !preview ? (
                 <div className="flex items-center gap-2 text-gray-500">
                   <Loader2 className="animate-spin" size={16} /> {t("Calculating prorated cost...")}</div>
               ) : (
@@ -154,7 +168,6 @@ export default function SeatManager({
                   </div>
                 </>
               )}
-              {previewError && <p className="mt-2 text-xs text-red-500">{previewError}</p>}
             </div>
           )}
 
@@ -162,13 +175,13 @@ export default function SeatManager({
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">{t("Removing")} {Math.abs(delta)} {Math.abs(delta) === 1 ? t("seat") : t("seats")}{t(". A prorated credit will be applied to your next invoice.")}</div>
           )}
 
-          {error && <p className="text-sm text-red-500">{error}</p>}
+          {error && <p role="alert" className="text-sm text-gray-900">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={saving}>{t("Cancel")}</Button>
           <Button
             onClick={handleSave}
-            disabled={saving || delta === 0 || (delta > 0 && (loadingPreview || !preview))}
+            disabled={saving || target < floor || delta === 0 || (delta > 0 && (loadingPreview || preview?.targetQuantity !== target))}
           >
             {saving ? <><Loader2 className="animate-spin" size={16} /> {t("Saving...")}</> : (delta === 0 ? t("No change") : t("Confirm"))}
           </Button>

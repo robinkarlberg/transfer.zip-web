@@ -3,9 +3,8 @@ import crypto from "crypto"
 
 import WaitlistEntry from './WaitlistEntry';
 import Transfer from './Transfer';
-import { getMaxStorageForPlan } from "../../serverUtils";
+import { ownedTransferFilter } from "../../serverUtils"
 import TransferRequest from './TransferRequest';
-import { listTransfersForUser } from '../../serverUtils';
 import { IS_SELFHOST } from '@/lib/isSelfHosted';
 import { ROLES } from '@/lib/roles';
 import { isValidPlanId, hasFeature as planHasFeature, getLimit as planGetLimit, FEATURE, LIMIT } from '@/lib/pricing';
@@ -115,11 +114,11 @@ UserSchema.methods.toJsonAsClient = function () {
         email: this.email,
         plan: this.getPlan(),
         verified: this.verified,
-        planValidUntil: this.planValidUntil,
-        planCancelling: this.planCancelling,
+        planValidUntil: this.team ? this.team.planValidUntil : this.planValidUntil,
+        planCancelling: this.team ? this.team.planCancelling : this.planCancelling,
         planInterval: this.team ? this.team.planInterval : this.planInterval,
         planCurrency: this.team ? this.team.planCurrency : this.planCurrency,
-        isTrial: this.planStatus == "trialing",
+        isTrial: !this.team && this.planStatus === "trialing",
         onboarded: this.onboarded,
         notificationSettings: this.notificationSettings.toJsonAsClient(),
         hasPassword: this.hasPassword,
@@ -231,17 +230,20 @@ UserSchema.methods.getTransfersThisMonth = async function () {
     return transfers.length;
 }
 
+UserSchema.methods.getStorageLimit = function () {
+    if (IS_SELFHOST) return this.customMaxStorageBytes ?? 10e12
+    if (this.team) return this.getLimit(LIMIT.STORAGE)
+    return this.customMaxStorageBytes ?? this.getLimit(LIMIT.STORAGE)
+}
+
 UserSchema.methods.getStorage = async function () {
-    const transfers = await listTransfersForUser(this)
-
-    const usedStorageBytes = transfers.reduce((total, transfer) => total + transfer.size, 0)
-    const maxStorageBytes = this.customMaxStorageBytes || (
-        IS_SELFHOST ?
-            10e12   // 10TB for good measure
-            : getMaxStorageForPlan(this.getPlan())
-    )
-
-    const storagePercent = Math.floor((usedStorageBytes / maxStorageBytes) * 100)
+    const [usage] = await Transfer.aggregate([
+        { $match: await ownedTransferFilter(this) },
+        { $group: { _id: null, bytes: { $sum: { $sum: "$files.size" } } } }
+    ])
+    const usedStorageBytes = usage?.bytes ?? 0
+    const maxStorageBytes = this.getStorageLimit()
+    const storagePercent = maxStorageBytes ? Math.floor((usedStorageBytes / maxStorageBytes) * 100) : 0
 
     return {
         usedStorageBytes,

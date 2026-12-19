@@ -5,6 +5,7 @@ export const ACTIVITY_FILTERS = [
     { key: "people", label: "People" },
     { key: "billing", label: "Billing" },
     { key: "transfers", label: "Transfers" },
+    { key: "requests", label: "Requests" },
 ]
 
 const FILTER_TYPES = {
@@ -18,6 +19,7 @@ const FILTER_TYPES = {
     ],
     billing: ["seat_purchased", "seat_reduced"],
     transfers: ["transfer_created", "transfer_deleted"],
+    requests: ["transfer_request_activated", "transfer_request_deactivated", "transfer_request_deleted"],
 }
 
 export function typesForFilter(filter) {

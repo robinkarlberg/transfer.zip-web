@@ -12,12 +12,14 @@ const iconFor = type => {
   return FileIcon
 }
 
-export function DownloadActions({ t, loading = false, onDownload }) {
+export function DownloadActions({ t, loading = false, onDownload, preview }) {
   return (
     <div className="mt-4 flex gap-2">
-      <button disabled type="button" className="inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-gray-400 ring-1 ring-gray-200">
-        <EyeIcon size={18} /> {t("Preview")}
-      </button>
+      {onDownload ? preview : (
+        <button disabled type="button" className="inline-flex h-12 items-center gap-2 rounded-full px-5 font-semibold text-gray-400 ring-1 ring-gray-200">
+          <EyeIcon size={18} /> {t("Preview")}
+        </button>
+      )}
       <button
         type="button"
         disabled={loading}

@@ -3,7 +3,7 @@ import Team from "../models/Team"
 import TeamInvite from "../models/TeamInvite"
 import User from "../models/User"
 import { userHasLiveStripeSubscription } from "../../stripe"
-import { purchaseSeats } from "../../teamSeats"
+import { PLANS } from "@/lib/pricing"
 import { logTeamEvent, TEAM_EVENT } from "./teamEvents"
 import { sendTeamInviteAccepted, sendTeamSeatCapacityReached } from "../../mail/mail"
 import { logError } from "../../errors"
@@ -18,10 +18,10 @@ export class InviteRedemptionError extends Error {
   }
 }
 
-// Atomically attach the given user to the team for the given invite. Used by
-// both the explicit "Accept invite" button (already-signed-in invitee) and
-// the magic-link consume path. The caller must have verified that `user` is
-// the correct identity for `invite.email` - we don't re-check that here.
+/**
+ * @param {import("../models/TeamInvite").default} invite
+ * @param {import("../models/User").default} user
+ */
 export async function redeemTeamInviteForUser(invite, user) {
   const team = await Team.findById(invite.team)
   if (!team) {
@@ -40,31 +40,29 @@ export async function redeemTeamInviteForUser(invite, user) {
     )
   }
 
-  // Capacity may have been eroded between invite send and accept (Stripe
-  // downgrade, a concurrent acceptance, etc). Auto-purchase the seat needed
-  // to honor this invite rather than rejecting a user who was legitimately
-  // invited.
-  let seatsPurchasedOnAccept = 0
-  if (team.users.length >= (team.seats || 0)) {
-    try {
-      seatsPurchasedOnAccept = (team.users.length + 1) - (team.seats || 0)
-      await purchaseSeats(team, seatsPurchasedOnAccept)
-    } catch (err) {
-      logError(err).forRoute("teamInvites.redeemTeamInviteForUser")
-      throw new InviteRedemptionError(
-        "This team has no available seats. Ask an owner or admin to free up a seat."
-      )
-    }
+  // Acceptance consumes an existing paid seat. Two simultaneous acceptances can only claim it once.
+  const joined = await Team.findOneAndUpdate({
+    _id: team._id,
+    users: { $ne: user._id },
+    planStatus: "active",
+    seats: { $gt: 0 },
+    $expr: { $lt: [{ $size: "$users" }, { $min: ["$seats", PLANS.teams.maxSeats] }] },
+  }, { $push: { users: user._id } }, { new: true })
+  if (!joined) {
+    throw new InviteRedemptionError("No seats available. Ask the owner to add seats or free up a seat.")
   }
 
-  user.team = team._id
+  try {
+    const result = await User.updateOne({ _id: user._id, team: null }, { $set: { team: joined._id, role: invite.role } })
+    if (!result.matchedCount) throw new InviteRedemptionError("You are already a member of another team")
+  } catch (err) {
+    await Team.updateOne({ _id: joined._id }, { $pull: { users: user._id } })
+    throw err
+  }
+
+  user.team = joined._id
   user.role = invite.role
-  await user.save()
-
-  team.users.push(user._id)
-  await team.save()
-
-  await TeamInvite.deleteOne({ _id: invite._id })
+  await TeamInvite.deleteOne({ _id: invite._id, token: invite.token })
 
   logTeamEvent({
     team,
@@ -72,14 +70,6 @@ export async function redeemTeamInviteForUser(invite, user) {
     actor: user,
     data: { email: user.email, role: user.role },
   })
-
-  if (seatsPurchasedOnAccept > 0) {
-    logTeamEvent({
-      team,
-      type: TEAM_EVENT.SEAT_PURCHASED,
-      data: { count: seatsPurchasedOnAccept, reason: "accept", email: user.email },
-    })
-  }
 
   const owner = await User.findOne({ _id: { $in: team.users }, role: ROLES.OWNER })
   if (owner) {
@@ -90,14 +80,14 @@ export async function redeemTeamInviteForUser(invite, user) {
       link: manageLink,
     }).catch(err => logError(err).forRoute("teamInvites.redeemTeamInviteForUser"))
 
-    if (team.users.length >= (team.seats || 0)) {
+    if (joined.users.length >= joined.seats) {
       sendTeamSeatCapacityReached(owner.email, { language: owner.language,
         teamName: team.name,
-        seats: team.seats || 0,
+        seats: joined.seats,
         link: manageLink,
       }).catch(err => logError(err).forRoute("teamInvites.redeemTeamInviteForUser"))
     }
   }
 
-  return { team, seatsPurchasedOnAccept }
+  return { team: joined }
 }

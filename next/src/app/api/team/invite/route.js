@@ -1,17 +1,20 @@
+import { z } from "zod"
+import { PLANS } from "@/lib/pricing"
 import crypto from "crypto"
 import { NextResponse } from "next/server"
-import dbConnect from "@/lib/server/mongoose/db"
 import TeamInvite from "@/lib/server/mongoose/models/TeamInvite"
-import Team from "@/lib/server/mongoose/models/Team"
 import User from "@/lib/server/mongoose/models/User"
 import { sendTeamInvite } from "@/lib/server/mail/mail"
 import { useServerAuth } from "@/lib/server/wrappers/auth"
 import { userHasLiveStripeSubscription } from "@/lib/server/stripe"
-import { purchaseSeats } from "@/lib/server/teamSeats"
+import { confirmsSeatPreview, previewSeatPurchase, setSeatCount } from "@/lib/server/teamSeats"
 import { logError } from "@/lib/server/errors"
 import { ROLES } from "@/lib/roles"
 import { logTeamEvent, TEAM_EVENT } from "@/lib/server/mongoose/helpers/teamEvents"
 
+const inviteEmail = z.string().trim().toLowerCase().email()
+
+/** @param {import("next/server").NextRequest} req */
 export async function POST(req) {
   const auth = await useServerAuth()
   if (!auth || !auth.user) {
@@ -23,24 +26,27 @@ export async function POST(req) {
   }
 
   const body = await req.json()
-  const email = body.email?.trim().toLowerCase()
+  const address = inviteEmail.safeParse(body.email)
+  if (!address.success) {
+    return NextResponse.json({ success: false, message: "Enter a valid email address" }, { status: 400 })
+  }
+  const email = address.data
   const role = body.role === ROLES.ADMIN ? ROLES.ADMIN : ROLES.MEMBER
-  const autoPurchaseSeat = body.autoPurchaseSeat === true
-
-  if (!email) {
-    return NextResponse.json({ success: false, message: "Email is required" }, { status: 400 })
+  const isOwner = auth.user.role === ROLES.OWNER
+  if (!isOwner && (role === ROLES.ADMIN || body.purchase || body.autoPurchaseSeat)) {
+    return NextResponse.json({ success: false, message: "Only the team owner can add admins or paid seats" }, { status: 403 })
   }
 
-  await dbConnect()
-
-  const team = await Team.findOne({ users: auth.user._id })
-  if (!team) {
+  const { team } = auth
+  if (!team || !team.users.some(id => id.equals(auth.user._id))) {
     return NextResponse.json({ success: false, message: "Team not found" }, { status: 404 })
   }
 
-  // Validate the invitee BEFORE any Stripe-side seat purchase, so we don't
-  // charge for a seat and then bail because (e.g.) the user is already in
-  // another team.
+  if (!team.isActive() || !team.seats) {
+    return NextResponse.json({ success: false, message: "Team has no active seats" }, { status: 409 })
+  }
+
+  // Validate the invitee before a seat purchase.
   const existingUser = await User.findOne({ email: { $eq: email } })
   if (existingUser) {
     if (team.users.some(u => u.equals(existingUser._id))) {
@@ -55,20 +61,32 @@ export async function POST(req) {
   }
 
   const existingInvite = await TeamInvite.findOne({ team: team._id, email })
+  if (!isOwner && existingInvite?.role === ROLES.ADMIN) {
+    return NextResponse.json({ success: false, message: "Only the team owner can manage admin invites" }, { status: 403 })
+  }
+
   let seatsPurchased = 0
   if (!existingInvite) {
     const pendingCount = await TeamInvite.countDocuments({ team: team._id })
     const requiredSeats = team.users.length + pendingCount + 1
-    if (requiredSeats > (team.seats || 0)) {
-      if (!autoPurchaseSeat) {
-        return NextResponse.json({ success: false, message: "No seats available. Upgrade your plan or remove a member or pending invite.", code: "SEATS_FULL" }, { status: 409 })
+    if (requiredSeats > PLANS.teams.maxSeats) {
+      return NextResponse.json({ success: false, message: "Team seat limit reached" }, { status: 409 })
+    }
+    if (requiredSeats > team.seats) {
+      if (!isOwner || !body.previewIfNeeded) {
+        return NextResponse.json({ success: false, message: "No seats available. Ask the owner to add seats or free up a seat.", code: "SEATS_FULL" }, { status: 409 })
       }
-      seatsPurchased = requiredSeats - (team.seats || 0)
+      seatsPurchased = requiredSeats - team.seats
       try {
-        await purchaseSeats(team, seatsPurchased)
+        // A downgrade or another invitation may have changed the quote since the owner saw it.
+        const preview = await previewSeatPurchase(team, seatsPurchased, body.purchase?.prorationDate)
+        if (!confirmsSeatPreview(preview, body.purchase)) {
+          return NextResponse.json({ success: true, preview })
+        }
+        await setSeatCount(team, requiredSeats, preview)
       } catch (err) {
         logError(err).forRoute("api/team/invite/POST")
-        return NextResponse.json({ success: false, message: `Could not add a seat to your subscription: ${err.message}` }, { status: 402 })
+        return NextResponse.json({ success: false, message: err.message }, { status: 402 })
       }
     }
   }
@@ -117,10 +135,8 @@ export async function DELETE(req) {
     return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 })
   }
 
-  await dbConnect()
-
-  const team = await Team.findOne({ users: auth.user._id })
-  if (!team) {
+  const { team } = auth
+  if (!team || !team.users.some(id => id.equals(auth.user._id))) {
     return NextResponse.json({ success: false, message: "Team not found" }, { status: 404 })
   }
 
@@ -129,6 +145,10 @@ export async function DELETE(req) {
   const invite = await TeamInvite.findOne({ _id, team: team._id })
   if (!invite) {
     return NextResponse.json({ success: false, message: "Invite not found" }, { status: 404 })
+  }
+
+  if (auth.user.role !== ROLES.OWNER && invite.role === ROLES.ADMIN) {
+    return NextResponse.json({ success: false, message: "Only the team owner can manage admin invites" }, { status: 403 })
   }
 
   await invite.deleteOne()

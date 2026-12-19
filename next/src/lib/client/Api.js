@@ -170,16 +170,16 @@ export async function markTeamOnboarded() {
 
 // team invite
 
-export async function sendTeamInvite(email, role, autoPurchaseSeat) {
-    return await post("/team/invite", { email, role, autoPurchaseSeat: !!autoPurchaseSeat })
+export async function sendTeamInvite(email, role, { previewIfNeeded = false, purchase } = {}) {
+    return await post("/team/invite", { email, role, previewIfNeeded, purchase })
 }
 
 export async function previewTeamSeatPurchase(count = 1) {
     return await post("/team/seats/preview", { count })
 }
 
-export async function updateTeamSeats(seats) {
-    return await put("/team/seats", { seats })
+export async function updateTeamSeats(seats, currentSeats, purchase) {
+    return await put("/team/seats", { seats, currentSeats, purchase })
 }
 
 export async function deleteTeamInvite(_id) {
@@ -431,25 +431,25 @@ export async function sendTrackError(payload) {
 
 // node
 
-const nodePost = async (nodeUrl, token, endpoint, payload) => {
-    const res = await (await fetch(nodeUrl + endpoint, {
-        credentials: "omit",
+/** @param {AbortSignal} signal */
+export async function getFilePreview(secretCode, fileId, signal) {
+    const { nodeUrl, token } = await post("/sign", { secretCode, scope: "preview", fileId })
+    const response = await fetch(nodeUrl + "/preview", {
         method: "POST",
-        body: JSON.stringify(payload),
-        headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${token}`
-        }
-    })).json()
-
-    if (!res.success) {
-        throw res
-    }
-    else {
-        return res
-    }
+        credentials: "omit",
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+    })
+    if (!response.ok) throw new ApiError("Preview unavailable")
+    return response.blob()
 }
 
-export async function signTransferDownload(nodeUrl, token) {
-    return await nodePost(nodeUrl, token, "/download", {})
+export async function getDownloadStatus(nodeUrl, token) {
+    const response = await fetch(nodeUrl + "/download/status", {
+        credentials: "omit",
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
+    })
+    return parseResponse(response)
 }

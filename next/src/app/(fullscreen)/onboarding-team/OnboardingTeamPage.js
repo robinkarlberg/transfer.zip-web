@@ -179,7 +179,7 @@ function InviteStep({ availableSeats, onNext, onBack }) {
     const results = await Promise.all(
       filled.map(async (r) => {
         try {
-          await sendTeamInvite(r.email, r.role, false)
+          await sendTeamInvite(r.email, r.role)
           return { i: r.i, ok: true }
         } catch (err) {
           return { i: r.i, ok: false, message: err.message }

@@ -52,18 +52,15 @@ const QUICK_EXTENSIONS = [
   { label: "+ 90 days", days: 90 },
 ];
 
-function clampExtension(transfer, addDays, maxExpiryDays) {
-  // Add `addDays` to whichever is later: now, or the current expiry. Pinning
-  // to the current expiry is what makes the +7d / +30d clicks feel cumulative.
-  const base = transfer.expiresAt
-    ? new Date(Math.max(new Date(transfer.expiresAt).getTime(), Date.now()))
-    : new Date();
-  const candidate = new Date(base);
-  candidate.setDate(candidate.getDate() + addDays);
+function expiryLimit(createdAt, maxExpiryDays) {
+  const limit = new Date(createdAt)
+  limit.setDate(limit.getDate() + maxExpiryDays)
+  return limit
+}
 
-  const ceiling = new Date(transfer.createdAt);
-  ceiling.setDate(ceiling.getDate() + maxExpiryDays);
-  return candidate > ceiling ? ceiling : candidate;
+/** @param {Date} date */
+function localDate(date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 }
 
 function Row({ transfer, canManage, onDelete, onExtend, maxExpiryDays }) {
@@ -71,6 +68,7 @@ function Row({ transfer, canManage, onDelete, onExtend, maxExpiryDays }) {
   const author = transfer.author;
   const expiresAt = transfer.expiresAt ? new Date(transfer.expiresAt) : null;
   const expired = expiresAt && expiresAt <= new Date();
+  const canExtend = expiryLimit(transfer.createdAt, maxExpiryDays) > Math.max(Date.now(), Number(expiresAt))
 
   const handleCopy = async () => {
     if (await tryCopyToClipboard(transfer.downloadUrl)) {
@@ -133,7 +131,7 @@ function Row({ transfer, canManage, onDelete, onExtend, maxExpiryDays }) {
               <CopyIcon size={14} /> {t("Copy link")}</DropdownMenuItem>
             {canManage && (
               <>
-                <DropdownMenuItem onClick={() => onExtend(transfer)}>
+                <DropdownMenuItem disabled={!canExtend} onClick={() => onExtend(transfer)}>
                   <CalendarPlusIcon size={14} /> {t("Extend expiry")}</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => onDelete(transfer)}>
@@ -154,12 +152,15 @@ function ExtendDialog({ transfer, maxExpiryDays, onClose, onSaved }) {
 
   if (!transfer) return null;
 
-  const ceiling = new Date(transfer.createdAt);
-  ceiling.setDate(ceiling.getDate() + maxExpiryDays);
-  const ceilingISO = ceiling.toISOString().slice(0, 10);
+  const ceiling = expiryLimit(transfer.createdAt, maxExpiryDays)
+  const ceilingISO = localDate(ceiling)
   const currentExpiry = transfer.expiresAt ? new Date(transfer.expiresAt) : null;
 
   const applyExpiry = async (newDate) => {
+    if (newDate <= Math.max(Date.now(), Number(currentExpiry))) {
+      setError(t("Choose a date after the current expiry."))
+      return
+    }
     setSaving(true);
     setError("");
     try {
@@ -174,28 +175,17 @@ function ExtendDialog({ transfer, maxExpiryDays, onClose, onSaved }) {
   };
 
   const handleQuickExtend = (days) => {
-    const next = clampExtension(transfer, days, maxExpiryDays);
-    if (next <= new Date()) {
-      setError(t("Maximum expiry is {0} days from creation", { "0": maxExpiryDays }));
-      return;
-    }
-    return applyExpiry(next);
-  };
-
-  const handleSetToMax = () => {
-    if (ceiling <= new Date()) {
-      setError(t("Maximum expiry ({0}) has already passed for this transfer", { "0": ceilingISO }));
-      return;
-    }
-    return applyExpiry(ceiling);
-  };
+    const next = new Date(Math.max(Date.now(), Number(currentExpiry)))
+    next.setDate(next.getDate() + days)
+    return applyExpiry(next > ceiling ? ceiling : next)
+  }
 
   const handleCustom = async (e) => {
     e.preventDefault();
     const formData = new FormData(e.target);
     const value = formData.get("expiresAt");
     if (!value) return;
-    const date = new Date(`${value}T23:59:59`);
+    const date = value === ceilingISO ? ceiling : new Date(`${value}T23:59:59`);
     if (Number.isNaN(date.getTime())) {
       setError(t("Invalid date"));
       return;
@@ -233,10 +223,10 @@ function ExtendDialog({ transfer, maxExpiryDays, onClose, onSaved }) {
                 disabled={saving}
                 onClick={() => handleQuickExtend(days)}
               >
-                {label}
+                {t(label)}
               </Button>
             ))}
-            <Button variant="outline" size="sm" disabled={saving} onClick={handleSetToMax}>{t("Set to max")}</Button>
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => applyExpiry(ceiling)}>{t("Set to max")}</Button>
           </div>
           <form onSubmit={handleCustom} className="flex items-end gap-2">
             <div className="flex-1">
@@ -245,9 +235,9 @@ function ExtendDialog({ transfer, maxExpiryDays, onClose, onSaved }) {
                 id="expiresAt"
                 name="expiresAt"
                 type="date"
-                min={new Date().toISOString().slice(0, 10)}
+                min={localDate(new Date(Math.max(Date.now(), Number(currentExpiry))))}
                 max={ceilingISO}
-                defaultValue={currentExpiry ? currentExpiry.toISOString().slice(0, 10) : ceilingISO}
+                defaultValue={ceilingISO}
                 disabled={saving}
               />
             </div>

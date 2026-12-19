@@ -1,4 +1,6 @@
 "use client"
+import { getMaxRecipientsForPlan } from "@/lib/getMaxRecipientsForPlan"
+import { PLANS } from "@/lib/pricing"
 import { useLanguage } from "@/context/LanguageContext"
 import { QUICK_PATHS } from "@/lib/landing/routes"
 
@@ -105,30 +107,12 @@ export default function ({ isDashboard, loaded, user, storage, brandProfiles, in
 
     if (!value) return
 
-    if ((!user || user.plan == "free")) {
-      if (emailRecipients.length >= 2) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: <><Link className="text-primary underline hover:text-primary-light" target="_blank" href="/pricing">{text.upgrade}</Link> {text.upgradeRecipients}</>
-        })
-        return
-      }
-    }
-    else {
-      if (user.plan == "starter" && emailRecipients.length >= 10) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: text.starterRecipients
-        })
-        return
-      }
-      if (user.plan == "pro" && emailRecipients.length >= 30) {
-        displayErrorMessage({
-          title: text.errorTitle,
-          body: text.proRecipients
-        })
-        return
-      }
+    if (emailRecipients.length >= getMaxRecipientsForPlan(user?.plan)) {
+      const body = payingUser
+        ? (user.plan === PLANS.starter.id ? text.starterRecipients : text.proRecipients)
+        : <><Link className="text-primary underline hover:text-primary-light" target="_blank" href="/pricing">{text.upgrade}</Link> {text.upgradeRecipients}</>
+      displayErrorMessage({ title: text.errorTitle, body })
+      return
     }
 
     // Basic email validation regex pattern

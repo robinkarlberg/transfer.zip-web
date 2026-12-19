@@ -30,6 +30,8 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.js"],
+    // Needs a real MongoDB: see vitest.integration.config.mjs
+    exclude: ["tests/integration/**", "**/node_modules/**"],
     environment: "node",
   },
 });
