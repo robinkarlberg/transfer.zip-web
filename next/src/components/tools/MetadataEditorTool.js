@@ -2,18 +2,22 @@
 
 import { useState } from 'react';
 import FileUpload from "../elements/FileUpload";
+import { downloadBlob } from "@/lib/utils";
+import { AUDIO_TAG_FIELDS, readAudioTags, writeAudioTags } from "@/lib/client/audioTags";
 
 export default function MetadataEditorTool() {
   const [file, setFile] = useState(null);
   const [info, setInfo] = useState(null);
   const [fields, setFields] = useState([]);
-  const [title, setTitle] = useState('');
-  const [artist, setArtist] = useState('');
+  const [tags, setTags] = useState({});
+  const [error, setError] = useState(null);
 
   const handleFiles = async (files) => {
     if (!files.length) return;
     const f = files[0];
     setFile(f);
+    setInfo(null);
+    setError(null);
     if (f.type.startsWith('image/')) {
       await new Promise(res => {
         const s = document.createElement('script');
@@ -40,22 +44,16 @@ export default function MetadataEditorTool() {
         setInfo({type:'image', dataURL: reader.result, exif});
       };
       reader.readAsDataURL(f);
-    } else if (f.type === 'audio/mpeg') {
-      await new Promise(res => {
-        const s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/jsmediatags@3/dist/jsmediatags.min.js';
-        s.onload = res;
-        document.head.appendChild(s);
-      });
-      window.jsmediatags.read(f, {
-        onSuccess: ({tags}) => {
-          setTitle(tags.title || '');
-          setArtist(tags.artist || '');
-          setInfo({type:'audio'});
-        },
-        onError: console.error
-      });
+    } else {
       setFields([]);
+      try {
+        const { metadata, values } = await readAudioTags(f);
+        setTags(values);
+        setInfo({type:'audio', metadata});
+      } catch (err) {
+        console.error(err);
+        setError('This file could not be read as an image or audio file.');
+      }
     }
   };
 
@@ -81,18 +79,14 @@ export default function MetadataEditorTool() {
   };
 
   const saveAudio = async () => {
-    await new Promise(res => { const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/browser-id3-writer'; s.onload=res; document.head.appendChild(s); });
-    const buffer = await file.arrayBuffer();
-    const writer = new window.ID3Writer(buffer);
-    writer.setFrame('TIT2', title).setFrame('TPE1', [artist]);
-    writer.addTag();
-    const blob = writer.getBlob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name.replace(/\.mp3$/i, '_meta.mp3');
-    a.click();
-    URL.revokeObjectURL(url);
+    setError(null);
+    try {
+      const data = await writeAudioTags(file, info.metadata, tags);
+      downloadBlob(new Blob([data], { type: file.type }), file.name.replace(/(\.[^.]+)?$/, '_meta$1'));
+    } catch (err) {
+      console.error(err);
+      setError(`The file could not be saved: ${err.message}`);
+    }
   };
 
   return (
@@ -121,11 +115,13 @@ export default function MetadataEditorTool() {
       )}
       {info?.type==='audio' && (
         <div className="mt-4 space-y-2">
-          <label className="block">Title <input className="border p-2 rounded w-full" value={title} onChange={e=>setTitle(e.target.value)} /></label>
-          <label className="block">Artist <input className="border p-2 rounded w-full" value={artist} onChange={e=>setArtist(e.target.value)} /></label>
-          <button onClick={saveAudio} className="mt-2 border rounded p-2 bg-primary text-white">Save MP3</button>
+          {AUDIO_TAG_FIELDS.map(field => (
+            <label key={field.key} className="block">{field.label} <input className="border p-2 rounded w-full" inputMode={field.numeric ? 'numeric' : undefined} value={tags[field.key]} onChange={e=>setTags({...tags, [field.key]: e.target.value})} /></label>
+          ))}
+          <button onClick={saveAudio} className="mt-2 border rounded p-2 bg-primary text-white">Save file</button>
         </div>
       )}
+      {error && <p className="mt-4 text-red-600" role="alert">{error}</p>}
     </div>
   );
 }
